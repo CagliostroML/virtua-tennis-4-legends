@@ -19,6 +19,7 @@ Outputs into game/archive/ee3/:
 
 Also verifies capacity & bounding boxes across all 26 SEGA player .sdo files.
 """
+import argparse
 import io
 import os
 import re
@@ -29,10 +30,11 @@ from PIL import Image, ImageDraw, ImageEnhance
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(REPO_ROOT, "tools"))
 
-from vt4_archive import BIN0, BIN1, load_directory, read_entry, lzss_decompress
+import vt4_archive
+from vt4_archive import load_directory, read_entry, lzss_decompress
 from dxt_codec import encode_dds, encode_dxt1_payload, encode_dxt5_payload
 
-OUT_DIR = os.path.join(REPO_ROOT, "game", "archive", "ee3")
+OUT_DIR = os.path.join(vt4_archive.GAME_DIR, "archive", "ee3")
 
 
 def decompress_sdo(raw: bytes) -> bytes:
@@ -333,12 +335,15 @@ def pack_ee3_meshes_bin(records, out_path: str):
     print(f"Wrote {out_path} ({len(buf)} bytes, {len(records)} mesh records)")
 
 
-def main():
-    os.makedirs(OUT_DIR, exist_ok=True)
-    entries = load_directory()
+def main(game_dir: str | None = None):
+    if game_dir:
+        vt4_archive.set_game_dir(game_dir)
+    out_dir = os.path.join(vt4_archive.GAME_DIR, "archive", "ee3")
+    os.makedirs(out_dir, exist_ok=True)
+    entries = load_directory(vt4_archive.BIN1)
     by_name = {e["name"]: e for e in entries}
     cache = {}
-    with open(BIN0, "rb") as f0, open(BIN1, "rb") as f1:
+    with open(vt4_archive.BIN0, "rb") as f0, open(vt4_archive.BIN1, "rb") as f1:
         def load_sdo(path):
             return decompress_sdo(read_entry(entries, by_name[path], f0, f1, cache))
 
@@ -353,7 +358,7 @@ def main():
             dec = load_sdo(sp)
             for sl in parse_dds_slots(dec):
                 dds_bytes = dec[sl["off"] : sl["off"] + sl["total_sz"]]
-                out_dds = os.path.join(OUT_DIR, sl["name"])
+                out_dds = os.path.join(out_dir, sl["name"])
                 with open(out_dds, "wb") as wf:
                     wf.write(dds_bytes)
                 extracted_imgs[sl["name"]] = Image.open(io.BytesIO(dds_bytes)).convert("RGBA")
@@ -385,11 +390,11 @@ def main():
             for tag, w, h, fcc, mips in slot_variants:
                 for kind, img in [("B", img_b), ("S", img_s)]:
                     dds = build_mipmapped_dds(img, w, h, fcc, mips)
-                    out_p = os.path.join(OUT_DIR, f"{mode_name}_{kind}_{tag}.dds")
+                    out_p = os.path.join(out_dir, f"{mode_name}_{kind}_{tag}.dds")
                     with open(out_p, "wb") as wf:
                         wf.write(dds)
             gut_dds = build_mipmapped_dds(img_gut, 64, 64, b"DXT5", 7)
-            with open(os.path.join(OUT_DIR, f"{mode_name}_gut_64_dxt5.dds"), "wb") as wf:
+            with open(os.path.join(out_dir, f"{mode_name}_gut_64_dxt5.dds"), "wb") as wf:
                 wf.write(gut_dds)
             print(f"Built DDS variants (256 DXT1/DXT5 + 512 DXT1 + 64 DXT5 gut) for {mode_name}")
 
@@ -440,7 +445,7 @@ def main():
             (2, bag_verts_lod0, bag_ib0["inds"]),
             (3, bag_verts_lodl, bag_ibL["inds"]),
         ]
-        pack_ee3_meshes_bin(records, os.path.join(OUT_DIR, "ee3_meshes.bin"))
+        pack_ee3_meshes_bin(records, os.path.join(out_dir, "ee3_meshes.bin"))
 
         # 4. Verify bounds & capacity against ALL 26 SEGA player .sdo files
         player_sdos = sorted(k for k in by_name if k.startswith("HIGH/Player/Model/P_") and k.endswith(".sdo"))
@@ -480,4 +485,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    ap = argparse.ArgumentParser(description="Build EE-3 3D weapon meshes and textures.")
+    ap.add_argument("--game-dir", default=None, help="Path to VT4 folder containing resource.bin")
+    args = ap.parse_args()
+    main(game_dir=args.game_dir)

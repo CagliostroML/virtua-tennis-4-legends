@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Package VT4 Legends & Next-Gen Edition v1.0.1 release ZIPs safely."""
+"""Package VT4 Legends & Next-Gen Edition v1.0.2 release ZIPs safely."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ GAME_DIR = ROOT / "game"
 ANDROID_DIR = ROOT / "dist" / "android" / "VT4_Legends_Android"
 OUT_DIR = ROOT / "dist" / "release"
 
-VERSION = "v1.0.1"
+VERSION = "v1.0.2"
 PC_ZIP_NAME = f"VT4_Legends-{VERSION}-Windows-x86.zip"
 ANDROID_ZIP_NAME = f"VT4_Legends-{VERSION}-Android-Launcher.zip"
 
@@ -42,8 +42,8 @@ Height=1080
 Windowed=0
 ; Direct3D9Ex (reduce latencia y evita flicker en Alt-Tab; 0 = D3D9 estandar para GPUs antiguas/Winlator)
 UseD3D9Ex=1
-; Suavizado de bordes Anti-Aliasing (MSAA): 0 = Desactivado, 2 = 2x, 4 = 4x, 8 = 8x
-AntiAliasing=4
+; Suavizado de bordes Anti-Aliasing (MSAA): 0 = Desactivado (recomendado), 2 = 2x, 4 = 4x, 8 = 8x
+AntiAliasing=0
 ; Sincronizacion Vertical: 1 = Activado (60 FPS estables sin cortes), 0 = Desactivado
 VSync=1
 ; Filtrado Anisotropico para texturas de pista ultra nitidas: 16 = Ultra Nitido, 0 = Normal
@@ -127,12 +127,41 @@ def build_pc_core_zip(out_path: Path) -> int:
         (ROOT / "recomplauncher.json", "recomplauncher.json"),
         (ROOT / "tools" / "vt4_recomp_prepare.bat", "vt4_recomp_prepare.bat"),
         (ROOT / "tools" / "launch_linux.sh", "launch_linux.sh"),
+        (ROOT / "tools" / "INSTALL_84_PLAYERS.bat", "INSTALL_84_PLAYERS.bat"),
+        (ROOT / "tools" / "install_full_84.sh", "install_full_84.sh"),
+        (ROOT / "tools" / "BUILD_ANDROID_PACKAGE.bat", "BUILD_ANDROID_PACKAGE.bat"),
+        (ROOT / "tools" / "install_full_84.py", "tools/install_full_84.py"),
+        (ROOT / "tools" / "vt4_archive.py", "tools/vt4_archive.py"),
+        (ROOT / "tools" / "compress_sega_lzss.py", "tools/compress_sega_lzss.py"),
+        (ROOT / "tools" / "dxt_codec.py", "tools/dxt_codec.py"),
+        (ROOT / "tools" / "uv_face_projector.py", "tools/uv_face_projector.py"),
+        (ROOT / "tools" / "update_custom_assets.py", "tools/update_custom_assets.py"),
+        (ROOT / "tools" / "build_all_sdo_models.py", "tools/build_all_sdo_models.py"),
+        (ROOT / "tools" / "make_madrid_blue_clay.py", "tools/make_madrid_blue_clay.py"),
+        (ROOT / "tools" / "build_grand_slam_stages.py", "tools/build_grand_slam_stages.py"),
+        (ROOT / "tools" / "build_ee3_rackets.py", "tools/build_ee3_rackets.py"),
+        (ROOT / "tools" / "requirements.txt", "tools/requirements.txt"),
+        (ROOT / "tools" / "roster_verified_57.json", "tools/roster_verified_57.json"),
+        (ROOT / "tools" / "portraits_manifest.json", "tools/portraits_manifest.json"),
+        (ROOT / "tools" / "calibrate_prime_stats.py", "tools/calibrate_prime_stats.py"),
+        (ROOT / "docs" / "PRIME_STATS_METHODOLOGY.md", "docs/PRIME_STATS_METHODOLOGY.md"),
+        (ROOT / "tools" / "export_android_bundle.py", "tools/export_android_bundle.py"),
+        (ROOT / "tools" / "VT4_Legends_Gamepad.icp", "tools/VT4_Legends_Gamepad.icp"),
+        (ROOT / "tools" / "VT4_Legends_KeyboardTouch.icp", "tools/VT4_Legends_KeyboardTouch.icp"),
         (ROOT / "LINUX_STEAMDECK_GUIDE.md", "LINUX_STEAMDECK_GUIDE.md"),
+        (ROOT / "ANDROID_SETUP_GUIDE.md", "ANDROID_SETUP_GUIDE.md"),
         (ROOT / "README.md", "README.md"),
         (ROOT / "README.es.md", "README.es.md"),
+        (ROOT / "CREDITS_PORTRAITS.md", "CREDITS_PORTRAITS.md"),
         (ROOT / "ONLINE_NETPLAY_GUIDE.md", "ONLINE_NETPLAY_GUIDE.md"),
         (ROOT / f"RELEASE_NOTES_{VERSION}.md", f"RELEASE_NOTES_{VERSION}.md"),
     ]
+
+    portraits_dir = ROOT / "assets" / "portraits_pack"
+    if not portraits_dir.is_dir():
+        raise FileNotFoundError(f"Missing studio portraits pack dir: {portraits_dir}")
+    for p in sorted(portraits_dir.glob("*.png")):
+        files.append((p, f"assets/portraits_pack/{p.name}"))
 
     for subdir in ("netplay", "scoreboards"):
         src_dir = GAME_DIR / "archive" / "hud" / subdir
@@ -147,11 +176,12 @@ def build_pc_core_zip(out_path: Path) -> int:
             if not src.is_file():
                 raise FileNotFoundError(f"Missing required release file: {src}")
             assert_safe_entry(arc, allow_mod_launcher_exe=False)
-            if arc == "launch_linux.sh":
-                info = zipfile.ZipInfo("launch_linux.sh")
+            if arc in ("launch_linux.sh", "install_full_84.sh"):
+                info = zipfile.ZipInfo(arc)
                 info.create_system = 3
                 info.external_attr = 0o100755 << 16
-                zf.writestr(info, src.read_bytes(), compress_type=zipfile.ZIP_DEFLATED)
+                lf_bytes = src.read_bytes().replace(b"\r\n", b"\n")
+                zf.writestr(info, lf_bytes, compress_type=zipfile.ZIP_DEFLATED)
             else:
                 zf.write(src, arc)
             count += 1
@@ -166,6 +196,9 @@ def build_android_launcher_zip(out_path: Path) -> int:
     files: list[tuple[Path, str]] = [
         (ANDROID_DIR / "PLAY_VT4_LEGENDS.exe", "PLAY_VT4_LEGENDS.exe"),
         (ANDROID_DIR / "dxvk.conf", "dxvk.conf"),
+        (ROOT / "tools" / "BUILD_ANDROID_PACKAGE.bat", "BUILD_ANDROID_PACKAGE.bat"),
+        (ROOT / "tools" / "VT4_Legends_Gamepad.icp", "VT4_Legends_Gamepad.icp"),
+        (ROOT / "tools" / "VT4_Legends_KeyboardTouch.icp", "VT4_Legends_KeyboardTouch.icp"),
         (ROOT / "ANDROID_SETUP_GUIDE.md", "ANDROID_SETUP_GUIDE.md"),
         (ROOT / f"RELEASE_NOTES_{VERSION}.md", f"RELEASE_NOTES_{VERSION}.md"),
     ]

@@ -1,9 +1,11 @@
 # 🐧 Linux & Steam Deck Setup Guide — Virtua Tennis 4: Legends & Next-Gen Edition
 
-This guide covers running **Virtua Tennis 4: Legends & Next-Gen Edition (`v1.0.1+`)** cleanly on **Steam Deck (SteamOS)** and **Linux Desktop** (Proton / GE-Proton / Wine + DXVK).
+This guide covers running **Virtua Tennis 4: Legends & Next-Gen Edition (`v1.0.2+`)** cleanly on **Steam Deck (SteamOS)** and **Linux Desktop** (Proton / GE-Proton / Wine + DXVK).
 
 > [!IMPORTANT]
-> Requires a legitimate PC copy of *Virtua Tennis 4* extracted to a local folder (`VT4.exe` PC v1.0 unpacked + `resource.bin` + `resource.1.bin`) plus the contents of `VT4_Legends-v1.0.1-Windows-x86.zip` copied alongside `VT4.exe`.
+> Requires a legitimate PC copy of *Virtua Tennis 4* extracted to a local folder (`VT4.exe` PC v1.0 unpacked + `resource.bin` + `resource.1.bin`) plus the contents of `VT4_Legends-v1.0.2-Windows-x86.zip` copied alongside `VT4.exe`.
+>
+> **1-Click 84-Player Installer on SteamOS / Linux**: Run `chmod +x install_full_84.sh && ./install_full_84.sh` inside your VT4 folder before launching! It builds all 84 players, 59 3D `.sdo` models, 4 Grand Slams, Madrid Blue Clay, and strict-LF `fwDataDB_Stage.txt` right from your own `resource*.bin`.
 
 ---
 

@@ -16,7 +16,11 @@ static wchar_t g_game_dir_w[MAX_PATH] = L".";
 static wchar_t g_save_path[MAX_PATH] = L".\\save\\";
 static wchar_t g_config_txt_path[MAX_PATH] = L".\\save\\Config.txt";
 static char g_log_path[MAX_PATH] = { 0 };
+static wchar_t g_log_path_w[MAX_PATH] = L"";
+static wchar_t g_prev_log_path_w[MAX_PATH] = L"";
+static wchar_t g_ini_path_w[MAX_PATH] = L"";
 static int g_paths_initialized = 0;
+static int g_log_opened = 0;
 static int g_has_custom_roster = 1;
 static uint32_t g_cfg_use_d3d9ex = 1;
 static uint32_t g_cfg_locale_lcid = 0x0c0a;
@@ -31,17 +35,6 @@ static void init_portable_paths(void) {
     if (g_paths_initialized) return;
     g_paths_initialized = 1;
 
-    char dir_a[MAX_PATH] = { 0 };
-    DWORD n_a = GetModuleFileNameA(NULL, dir_a, MAX_PATH);
-    if (n_a > 0 && n_a < MAX_PATH) {
-        char *slash = strrchr(dir_a, '\\');
-        if (slash) *slash = '\0';
-    } else {
-        strcpy(dir_a, ".");
-    }
-    snprintf(g_game_dir, sizeof(g_game_dir), "%s", dir_a);
-    snprintf(g_log_path, sizeof(g_log_path), "%s\\xlive_mod.log", g_game_dir);
-
     wchar_t dir_w[MAX_PATH] = { 0 };
     DWORD n_w = GetModuleFileNameW(NULL, dir_w, MAX_PATH);
     if (n_w > 0 && n_w < MAX_PATH) {
@@ -52,6 +45,35 @@ static void init_portable_paths(void) {
     }
     _snwprintf(g_game_dir_w, MAX_PATH, L"%ls", dir_w);
     g_game_dir_w[MAX_PATH - 1] = L'\0';
+
+    /* Convert wide directory cleanly to ANSI (falling back to 8.3 short path on non-ANSI locales) */
+    BOOL used_default = FALSE;
+    int abytes = WideCharToMultiByte(CP_ACP, WC_NO_BEST_FIT_CHARS, g_game_dir_w, -1,
+                                     g_game_dir, MAX_PATH, NULL, &used_default);
+    if (abytes <= 0 || used_default) {
+        wchar_t short_w[MAX_PATH] = { 0 };
+        DWORD sn = GetShortPathNameW(g_game_dir_w, short_w, MAX_PATH);
+        if (sn > 0 && sn < MAX_PATH) {
+            WideCharToMultiByte(CP_ACP, 0, short_w, -1, g_game_dir, MAX_PATH, NULL, NULL);
+        }
+    }
+    if (!g_game_dir[0]) {
+        DWORD n_a = GetModuleFileNameA(NULL, g_game_dir, MAX_PATH);
+        if (n_a > 0 && n_a < MAX_PATH) {
+            char *slash = strrchr(g_game_dir, '\\');
+            if (slash) *slash = '\0';
+        } else {
+            strcpy(g_game_dir, ".");
+        }
+    }
+
+    snprintf(g_log_path, sizeof(g_log_path), "%s\\xlive_mod.log", g_game_dir);
+    _snwprintf(g_log_path_w, MAX_PATH, L"%ls\\xlive_mod.log", g_game_dir_w);
+    g_log_path_w[MAX_PATH - 1] = L'\0';
+    _snwprintf(g_prev_log_path_w, MAX_PATH, L"%ls\\xlive_mod.prev.log", g_game_dir_w);
+    g_prev_log_path_w[MAX_PATH - 1] = L'\0';
+    _snwprintf(g_ini_path_w, MAX_PATH, L"%ls\\vt4_settings.ini", g_game_dir_w);
+    g_ini_path_w[MAX_PATH - 1] = L'\0';
 
     wchar_t save_dir_no_slash[MAX_PATH] = { 0 };
     _snwprintf(save_dir_no_slash, MAX_PATH, L"%ls\\save", g_game_dir_w);
@@ -68,8 +90,30 @@ static void log_msg(const char *fmt, ...) {
     if (!g_paths_initialized) {
         init_portable_paths();
     }
-    if (!g_log && g_log_path[0]) {
-        g_log = fopen(g_log_path, "a");
+    if (!g_log && !g_log_opened && g_log_path_w[0]) {
+        g_log_opened = 1;
+        if (GetFileAttributesW(g_log_path_w) != INVALID_FILE_ATTRIBUTES && g_prev_log_path_w[0]) {
+            MoveFileExW(g_log_path_w, g_prev_log_path_w, MOVEFILE_REPLACE_EXISTING);
+        }
+        g_log = _wfopen(g_log_path_w, L"w");
+        if (!g_log && g_log_path[0]) {
+            g_log = fopen(g_log_path, "w");
+        }
+        if (g_log) {
+            const char *wine_ver = NULL;
+            HMODULE hNt = GetModuleHandleA("ntdll.dll");
+            if (hNt) {
+                typedef const char *(__cdecl *WineVer_t)(void);
+                WineVer_t fn_wine = (WineVer_t)GetProcAddress(hNt, "wine_get_version");
+                if (fn_wine) wine_ver = fn_wine();
+            }
+            fprintf(g_log, "=== VT4 Legends & Next-Gen Edition v1.0.2 (WIP) ===\n");
+            fprintf(g_log, "[VT4-Env] Runtime=%s%s | Dir=%s\n",
+                    wine_ver ? "Wine/" : "Windows",
+                    wine_ver ? wine_ver : "",
+                    g_game_dir);
+            fflush(g_log);
+        }
     }
     if (g_log) {
         va_list ap;
@@ -180,7 +224,7 @@ static WNDPROC g_orig_wndproc = NULL;
 static uint32_t g_cfg_width = 1920;
 static uint32_t g_cfg_height = 1080;
 static uint32_t g_cfg_windowed = 0; // 0 = borderless fullscreen (native), 1 = windowed
-static uint32_t g_cfg_antialiasing = 4; // 0=Off, 2=2x, 4=4x, 8=8x
+static uint32_t g_cfg_antialiasing = 0; // 0=Off (recommended), 2=2x, 4=4x, 8=8x
 static uint32_t g_cfg_vsync = 1;
 static uint32_t g_cfg_anisotropic = 16;
 static uint32_t g_cfg_remove_live = 1;
@@ -228,9 +272,10 @@ static void load_vt4_settings(void) {
     char ini_path[MAX_PATH];
     snprintf(ini_path, sizeof(ini_path), "%s\\vt4_settings.ini", g_game_dir);
 
-    DWORD attr = GetFileAttributesA(ini_path);
+    DWORD attr = g_ini_path_w[0] ? GetFileAttributesW(g_ini_path_w) : GetFileAttributesA(ini_path);
     if (attr == INVALID_FILE_ATTRIBUTES) {
-        FILE *f = fopen(ini_path, "w");
+        FILE *f = g_ini_path_w[0] ? _wfopen(g_ini_path_w, L"w") : fopen(ini_path, "w");
+        if (!f && ini_path[0]) f = fopen(ini_path, "w");
         if (f) {
             fprintf(f, "[Graphics]\n"
                        "; Resolucion: 1920x1080 (Full HD), 2560x1440 (2K QHD), 3840x2160 (4K UHD), 1280x720 (HD)\n"
@@ -240,8 +285,8 @@ static void load_vt4_settings(void) {
                        "Windowed=0\n"
                        "; Direct3D9Ex (reduce latencia y evita flicker en Alt-Tab; 0 = D3D9 estandar para GPUs antiguas/Winlator)\n"
                        "UseD3D9Ex=1\n"
-                       "; Suavizado de bordes Anti-Aliasing (MSAA): 0 = Desactivado, 2 = 2x, 4 = 4x, 8 = 8x\n"
-                       "AntiAliasing=4\n"
+                       "; Suavizado de bordes Anti-Aliasing (MSAA): 0 = Desactivado (recomendado), 2 = 2x, 4 = 4x, 8 = 8x\n"
+                       "AntiAliasing=0\n"
                        "; Sincronizacion Vertical: 1 = Activado (60 FPS estables sin cortes), 0 = Desactivado\n"
                        "VSync=1\n"
                        "; Filtrado Anisotropico para texturas de pista ultra nitidas: 16 = Ultra Nitido, 0 = Normal\n"
@@ -290,53 +335,44 @@ static void load_vt4_settings(void) {
         }
     }
 
-    g_cfg_width = GetPrivateProfileIntA("Graphics", "Width", 1920, ini_path);
-    g_cfg_height = GetPrivateProfileIntA("Graphics", "Height", 1080, ini_path);
-    g_cfg_windowed = GetPrivateProfileIntA("Graphics", "Windowed", 0, ini_path);
-    g_cfg_use_d3d9ex = GetPrivateProfileIntA("Graphics", "UseD3D9Ex", 1, ini_path) ? 1 : 0;
-    g_cfg_antialiasing = GetPrivateProfileIntA("Graphics", "AntiAliasing", 4, ini_path);
-    g_cfg_vsync = GetPrivateProfileIntA("Graphics", "VSync", 1, ini_path);
-    g_cfg_anisotropic = GetPrivateProfileIntA("Graphics", "AnisotropicFiltering", 16, ini_path);
-    g_cfg_clean_postfx = GetPrivateProfileIntA("Graphics", "CleanPostFX", 1, ini_path);
+    const wchar_t *iw = g_ini_path_w;
+    g_cfg_width = GetPrivateProfileIntW(L"Graphics", L"Width", 1920, iw);
+    g_cfg_height = GetPrivateProfileIntW(L"Graphics", L"Height", 1080, iw);
+    g_cfg_windowed = GetPrivateProfileIntW(L"Graphics", L"Windowed", 0, iw);
+    g_cfg_use_d3d9ex = GetPrivateProfileIntW(L"Graphics", L"UseD3D9Ex", 1, iw) ? 1 : 0;
+    g_cfg_antialiasing = GetPrivateProfileIntW(L"Graphics", L"AntiAliasing", 0, iw);
+    g_cfg_vsync = GetPrivateProfileIntW(L"Graphics", L"VSync", 1, iw);
+    g_cfg_anisotropic = GetPrivateProfileIntW(L"Graphics", L"AnisotropicFiltering", 16, iw);
+    g_cfg_clean_postfx = GetPrivateProfileIntW(L"Graphics", L"CleanPostFX", 1, iw);
     if (g_cfg_clean_postfx > 2) g_cfg_clean_postfx = 1;
-    g_cfg_remove_live = GetPrivateProfileIntA("Menu", "RemoveLiveMode", 1, ini_path);
-    GetPrivateProfileStringA("Menu", "Locale", "auto", g_cfg_locale_str, sizeof(g_cfg_locale_str), ini_path);
+    g_cfg_remove_live = GetPrivateProfileIntW(L"Menu", L"RemoveLiveMode", 1, iw);
+    wchar_t loc_w[16] = L"auto";
+    GetPrivateProfileStringW(L"Menu", L"Locale", L"auto", loc_w, 16, iw);
+    WideCharToMultiByte(CP_ACP, 0, loc_w, -1, g_cfg_locale_str, sizeof(g_cfg_locale_str), NULL, NULL);
     g_cfg_locale_lcid = resolve_vt4_locale(g_cfg_locale_str);
-    g_cfg_classic_tv_cam = GetPrivateProfileIntA("Gameplay", "ClassicTVCamera", 0, ini_path) ? 1 : 0;
-    g_cfg_match_speed_mode = GetPrivateProfileIntA("Gameplay", "MatchSpeedMode", 0, ini_path);
+    g_cfg_classic_tv_cam = GetPrivateProfileIntW(L"Gameplay", L"ClassicTVCamera", 0, iw) ? 1 : 0;
+    g_cfg_match_speed_mode = GetPrivateProfileIntW(L"Gameplay", L"MatchSpeedMode", 0, iw);
     if (g_cfg_match_speed_mode > 4) g_cfg_match_speed_mode = 0;
-    g_cfg_exb_rules = GetPrivateProfileIntA("Gameplay", "ExhibitionRules", 0, ini_path);
+    g_cfg_exb_rules = GetPrivateProfileIntW(L"Gameplay", L"ExhibitionRules", 0, iw);
     if (g_cfg_exb_rules > 3) g_cfg_exb_rules = 0;
-    g_cfg_multiverse_mode = GetPrivateProfileIntA("Gameplay", "MultiverseMode", 0, ini_path);
+    g_cfg_multiverse_mode = GetPrivateProfileIntW(L"Gameplay", L"MultiverseMode", 0, iw);
     if (g_cfg_multiverse_mode > 3) g_cfg_multiverse_mode = 0;
-    g_cfg_weapon_mode = GetPrivateProfileIntA("Gameplay", "WeaponMode", 0, ini_path);
+    g_cfg_weapon_mode = GetPrivateProfileIntW(L"Gameplay", L"WeaponMode", 0, iw);
     if (g_cfg_weapon_mode > 3) g_cfg_weapon_mode = 0;
-    g_cfg_broadcast_hud = GetPrivateProfileIntA("Gameplay", "BroadcastHUD", 1, ini_path) ? 1 : 0;
-    g_cfg_pro_physics = GetPrivateProfileIntA("Gameplay", "ProPhysics", 0, ini_path) ? 1 : 0;
-    g_cfg_touch_hud = GetPrivateProfileIntA("Gameplay", "TouchXboxHUD", 0, ini_path);
+    g_cfg_broadcast_hud = GetPrivateProfileIntW(L"Gameplay", L"BroadcastHUD", 1, iw) ? 1 : 0;
+    g_cfg_pro_physics = GetPrivateProfileIntW(L"Gameplay", L"ProPhysics", 0, iw) ? 1 : 0;
+    g_cfg_touch_hud = GetPrivateProfileIntW(L"Gameplay", L"TouchXboxHUD", 0, iw);
     if (g_cfg_touch_hud > 2) g_cfg_touch_hud = 0;
-    g_cfg_debug_log = GetPrivateProfileIntA("Debug", "DebugLog", 0, ini_path) ? 1 : 0;
+    g_cfg_debug_log = GetPrivateProfileIntW(L"Debug", L"DebugLog", 0, iw) ? 1 : 0;
 
     if (g_cfg_width == 0 || g_cfg_height == 0) {
-        uint32_t early_prof = GetPrivateProfileIntA("Performance", "PerfProfile", 0, ini_path);
-        char env_p[16] = {0};
-        if (GetEnvironmentVariableA("VT4_PERF_PROFILE", env_p, sizeof(env_p)) > 0) {
-            uint32_t ep = (uint32_t)atoi(env_p);
-            if (ep <= 2) early_prof = ep;
-        }
         int sw = GetSystemMetrics(SM_CXSCREEN);
         int sh = GetSystemMetrics(SM_CYSCREEN);
         if (sw <= 0 || sh <= 0) { sw = 1280; sh = 720; }
-        uint32_t rw = (uint32_t)sw, rh = (uint32_t)sh;
-        if (early_prof == 2 && rh > 540u) {
-            rh = 540u;
-            rw = (uint32_t)((((uint64_t)sw * 540u) / (uint64_t)sh + 1u) & ~1u);
-            if (rw < 640u) rw = 640u;
-        }
-        g_cfg_width = rw;
-        g_cfg_height = rh;
-        log_msg("[VT4-Mod] Auto resolution: screen=%dx%d -> render=%ux%u (PerfProfile=%u)",
-                sw, sh, g_cfg_width, g_cfg_height, early_prof);
+        g_cfg_width = (uint32_t)sw;
+        g_cfg_height = (uint32_t)sh;
+        log_msg("[VT4-Mod] Auto resolution (1:1 screen match): screen=%dx%d -> render=%ux%u",
+                sw, sh, g_cfg_width, g_cfg_height);
     }
 
     log_msg("[VT4-Mod] Settings loaded: %ux%u (windowed=%u msaa=%u vsync=%u aniso=%u cleanfx=%u remove_live=%u tv_lock=%u speed=%u mv=%u weapon=%u)",
@@ -486,7 +522,7 @@ static const char *s_touchhud_choices[] = {
 
 static int s_idx_res = 0;
 static int s_idx_win = 0;
-static int s_idx_msaa = 2; // 4x default
+static int s_idx_msaa = 0; // 0x safe default
 static int s_idx_vsync = 1;
 static int s_idx_aniso = 3; // 16x default
 static int s_idx_postfx = 1; // Clean sharp 4K default
@@ -1574,31 +1610,48 @@ static int xinput_get_p1(float *out_ax, float *out_ay, WORD *out_btns) {
         s_xi_btns = 0;
 
         VT4_XINPUT_STATE st;
+        int xi_has_activity = 0;
         if (s_last_xi_dll >= 0 && g_xinput_fns[s_last_xi_dll]) {
             memset(&st, 0, sizeof(st));
             if (g_xinput_fns[s_last_xi_dll](s_last_xi_user, &st) == 0) {
                 s_xi_ok = 1;
                 xinput_read_xi_state(&st, &s_xi_ax, &s_xi_ay, &s_xi_btns);
+                xi_has_activity = (s_xi_btns != 0 || fabsf(s_xi_ax) > 0.05f || fabsf(s_xi_ay) > 0.05f);
             } else {
                 s_last_xi_dll = -1;
             }
         }
-        if (!s_xi_ok) {
-            for (int d = 0; d < 3 && !s_xi_ok; d++) {
+        if (!s_xi_ok || !xi_has_activity) {
+            for (int d = 0; d < 3; d++) {
                 if (!g_xinput_fns[d]) continue;
+                int found_active = 0;
                 for (DWORD u = 0; u < 4; u++) {
+                    if (s_xi_ok && d == s_last_xi_dll && u == s_last_xi_user) continue;
                     memset(&st, 0, sizeof(st));
                     if (g_xinput_fns[d](u, &st) == 0) {
-                        s_xi_ok = 1;
-                        s_last_xi_dll = d;
-                        s_last_xi_user = u;
-                        xinput_read_xi_state(&st, &s_xi_ax, &s_xi_ay, &s_xi_btns);
-                        break;
+                        float ax = 0.0f, ay = 0.0f;
+                        WORD btns = 0;
+                        xinput_read_xi_state(&st, &ax, &ay, &btns);
+                        int active = (btns != 0 || fabsf(ax) > 0.05f || fabsf(ay) > 0.05f);
+                        if (!s_xi_ok || active) {
+                            s_xi_ok = 1;
+                            s_last_xi_dll = d;
+                            s_last_xi_user = u;
+                            s_xi_ax = ax;
+                            s_xi_ay = ay;
+                            s_xi_btns = btns;
+                            if (active) {
+                                xi_has_activity = 1;
+                                found_active = 1;
+                                break;
+                            }
+                        }
                     }
                 }
+                if (found_active) break;
             }
         }
-        if (!s_xi_ok && g_joy_get_pos_ex) {
+        if (g_joy_get_pos_ex) {
             VT4_JOYINFOEX ji;
             int order[2] = { (s_last_joy_id == 1) ? 1 : 0, (s_last_joy_id == 1) ? 0 : 1 };
             for (int k = 0; k < 2; k++) {
@@ -1607,14 +1660,23 @@ static int xinput_get_p1(float *out_ax, float *out_ay, WORD *out_btns) {
                 ji.dwSize = sizeof(ji);
                 ji.dwFlags = 0xFFu;
                 if (g_joy_get_pos_ex(jid, &ji) == 0) {
+                    float jax = 0.0f, jay = 0.0f;
+                    WORD jbtns = 0;
+                    xinput_read_joy_state(&ji, &jax, &jay, &jbtns);
                     s_xi_ok = 1;
                     s_last_joy_id = (int)jid;
-                    xinput_read_joy_state(&ji, &s_xi_ax, &s_xi_ay, &s_xi_btns);
+                    s_xi_btns |= jbtns;
+                    if (fabsf(jax) > 0.05f || fabsf(jay) > 0.05f) {
+                        if (fabsf(s_xi_ax) < 0.05f && fabsf(s_xi_ay) < 0.05f) {
+                            s_xi_ax = jax;
+                            s_xi_ay = jay;
+                        }
+                    }
                     if (!g_winmm_pad_logged) {
                         g_winmm_pad_logged = 1;
                         log_msg("[VT4-Mod] WinMM/DirectInput P1 joystick active (id=%u)", jid);
                     }
-                    break;
+                    if (jbtns != 0 || fabsf(jax) > 0.05f || fabsf(jay) > 0.05f) break;
                 }
             }
         }
@@ -1945,7 +2007,7 @@ static const ExtraPlayerDef g_extra_players[NUM_EXTRA_PLAYERS] = {
     { "THI", "Dominic Thiem",         "Thiem, Dominic",        "Thiem",       "Dominic",     "D. Thiem",       "D.THIEM",       "AUT", "NG", "185", "79",   3, 1, 0, 0,  4,  7, 10, 10 }, // 42
     { "KYR", "Nick Kyrgios",          "Kyrgios, Nick",         "Kyrgios",     "Nick",        "N. Kyrgios",     "N.KYRGIOS",     "AUS", "NG", "193", "85", 132, 1, 0, 1,  5,  5,  2,  6 }, // 43
     { "HEW", "Lleyton Hewitt",        "Hewitt, Lleyton",       "Hewitt",      "Lleyton",     "L. Hewitt",      "L.HEWITT",      "AUS", "LG", "178", "77", 132, 1, 0, 1,  6,  6, 13,  5 }, // 44
-    { "SAF", "Marat Safin",           "Safin, Marat",          "Safin",       "Marat",       "M. Safin",       "M.SAFIN",       "RUS", "LG", "194", "88", 119, 1, 0, 1,  4,  2,  3, 11 }, // 45
+    { "SAF", "Marat Safin",           "Safin, Marat",          "Safin",       "Marat",       "M. Safin",       "M.SAFIN",       "RUS", "LG", "193", "88", 119, 1, 0, 1,  4,  2,  3, 11 }, // 45
     { "TSO", "Jo-Wilfried Tsonga",    "Tsonga, Jo-Wilfried",   "Tsonga",      "Jo-Wilfried", "J.-W. Tsonga",   "J.W.TSONGA",    "FRA", "LG", "188", "91",  15, 1, 0, 1,  4,  6,  2,  6 }, // 46
     { "FRR", "Juan Carlos Ferrero",   "Ferrero, Juan Carlos",  "Ferrero",     "Juan Carlos", "J.C. Ferrero",   "J.C.FERRERO",   "ESP", "LG", "183", "73",  44, 1, 0, 1,  1, 10, 10,  1 }, // 47
     { "MOY", "Carlos Moya",           "Moya, Carlos",          "Moya",        "Carlos",      "C. Moya",        "C.MOYA",        "ESP", "LG", "191", "86",  44, 1, 0, 1,  7, 13,  4,  1 }, // 48
@@ -1968,7 +2030,7 @@ static const ExtraPlayerDef g_extra_players[NUM_EXTRA_PLAYERS] = {
     { "BAD", "Paula Badosa",          "Badosa, Paula",         "Badosa",      "Paula",       "P. Badosa",      "P.BADOSA",      "ESP", "NG", "180", "72",  44, 0, 0, 1, 17, 17, 20, 17 }, // 65
     { "HAL", "Simona Halep",          "Halep, Simona",         "Halep",       "Simona",      "S. Halep",       "S.HALEP",       "ROU", "NG", "168", "60",  39, 0, 0, 1, 22, 21, 21, 22 }, // 66
     { "COR", "Guillermo Coria",       "Coria, Guillermo",      "Coria",       "Guillermo",   "G. Coria",       "G.CORIA",       "ARG", "LG", "175", "67",  74, 1, 0, 1,  6,  9, 13,  4 }, // 67
-    { "GAS", "Richard Gasquet",       "Gasquet, Richard",      "Gasquet",     "Richard",     "R. Gasquet",     "R.GASQUET",     "FRA", "LG", "183", "79",  15, 1, 0, 0,  0,  0, 24,  6 }, // 68
+    { "GAS", "Richard Gasquet",       "Gasquet, Richard",      "Gasquet",     "Richard",     "R. Gasquet",     "R.GASQUET",     "FRA", "LG", "185", "79",  15, 1, 0, 0,  0,  0, 24,  6 }, // 68
     { "NIS", "Kei Nishikori",         "Nishikori, Kei",        "Nishikori",   "Kei",         "K. Nishikori",   "K.NISHIKORI",   "JPN", "LG", "178", "75", 102, 1, 0, 1,  3,  3,  8,  8 }, // 69
     { "SOD", "Robin Soderling",       "Soderling, Robin",      "Soderling",   "Robin",       "R. Soderling",   "R.SODERLING",   "SWE", "LG", "193", "87",  45, 1, 0, 1,  4,  2, 11, 14 }, // 70
     { "BER", "Tomas Berdych",         "Berdych, Tomas",        "Berdych",     "Tomas",       "T. Berdych",     "T.BERDYCH",     "CZE", "LG", "196", "91",  11, 1, 0, 1,  4,  9, 13, 10 }, // 71
@@ -2030,6 +2092,22 @@ static const char *g_custom_weight_kg[12] = {
     "74", "77", "77", "80", "73", "75",
     "64", "72", "65", "80", "83", "66"
 };
+static const char *g_custom_codes[12] = {
+    "ALC", "SIN", "SAM", "AGA", "BOR", "MCE",
+    "GRA", "SER", "SWI", "SAB", "KUE", "NAV"
+};
+static const uint8_t g_custom_man[12] = {
+    1, 1, 1, 1, 1, 1,
+    0, 0, 0, 0, 1, 0
+};
+static const char *g_custom_author[12] = {
+    "NG", "NG", "LG", "LG", "LG", "LG",
+    "LG", "NG", "NG", "NG", "LG", "LG"
+};
+static const uint8_t g_custom_bone_proxy[12] = {
+    2, 3, 14, 1, 1, 4,
+    17, 18, 20, 17, 1, 19
+};
 static char g_bio_ht_cm[MAX_ROSTER_PLAYERS - 26][16];
 static char g_bio_ht_ft[MAX_ROSTER_PLAYERS - 26][16];
 static char g_bio_wt_kg[MAX_ROSTER_PLAYERS - 26][16];
@@ -2046,10 +2124,10 @@ static void init_custom_bio_strings(void) {
         if (kg <= 0) kg = 75;
         int tot_in = (int)((double)cm / 2.54 + 0.5);
         int lb = (int)((double)kg * 2.20462 + 0.5);
-        snprintf(g_bio_ht_cm[idx], sizeof(g_bio_ht_cm[idx]), "%dcm.", cm);
+        snprintf(g_bio_ht_cm[idx], sizeof(g_bio_ht_cm[idx]), "%dcm", cm);
         snprintf(g_bio_ht_ft[idx], sizeof(g_bio_ht_ft[idx]), "%d'%d$Q", tot_in / 12, tot_in % 12);
         snprintf(g_bio_wt_kg[idx], sizeof(g_bio_wt_kg[idx]), "%dkg", kg);
-        snprintf(g_bio_wt_lb[idx], sizeof(g_bio_wt_lb[idx]), "%dlb", lb);
+        snprintf(g_bio_wt_lb[idx], sizeof(g_bio_wt_lb[idx]), "%dlbs", lb);
     }
 }
 static int32_t g_player_flags[MAX_ROSTER_PLAYERS] = {0};
@@ -2078,7 +2156,7 @@ static void __thiscall hk_PlayStyle_LoadChar(void *self, int char_id) {
         char_id = (int)g_extra_players[char_id - 38].playstyle_proxy;
     }
     if (g_real_playstyle_loadchar) g_real_playstyle_loadchar(self, char_id);
-    if (orig_id >= 26 && orig_id < MAX_ROSTER_PLAYERS) {
+    if (orig_id >= 0 && orig_id < MAX_ROSTER_PLAYERS) {
         apply_custom_player_stats(self, orig_id, (int)g_cfg_debug_log);
     }
 }
@@ -2162,6 +2240,7 @@ typedef const char *(__thiscall *StoLookup_t)(void *sto_obj, int table_id, int r
 static StoLookup_t g_real_sto_lookup = NULL;
 static void *g_tr_common_sto = NULL;
 static int g_sto_tbl_dob = -1;
+static int g_sto_tbl_country = 31;
 
 /* Verified real birth dates (D/M/YYYY, matching TR_COMMON.sto) for custom IDs 26..83 */
 static const char *g_custom_dob[MAX_ROSTER_PLAYERS - 26] = {
@@ -2260,7 +2339,7 @@ static const char *__fastcall hk_StoLookup(void *sto_obj, void *edx, int table_i
     (void)edx;
     if (!g_real_sto_lookup) return "";
     /* Restrict player-ID resolution and overrides strictly to player tables 0..14!
-     * Tables 15..16 are 200-country IOC/name tables keyed by flag_id (must never remap row_id >= 26). */
+     * Tables 30..31 are 200-country IOC/name tables keyed by flag_id (must never remap row_id >= 26). */
     if (g_has_custom_roster && sto_obj == g_tr_common_sto && table_id >= 0 && table_id <= 14) {
         if (g_loading_bio_char_id >= 26 && g_loading_bio_char_id < MAX_ROSTER_PLAYERS) {
             row_id = g_loading_bio_char_id;
@@ -2296,9 +2375,14 @@ static const char *__fastcall hk_StoLookup(void *sto_obj, void *edx, int table_i
     }
     if (sto_obj && sto_obj != g_tr_common_sto) {
         const char *probe = g_real_sto_lookup(sto_obj, 0, 0);
-        if (probe && strcmp(probe, "Roger Federer") == 0) {
+        const char *ioc0 = g_real_sto_lookup(sto_obj, 6, 0);
+        const char *ioc1 = g_real_sto_lookup(sto_obj, 6, 1);
+        int is_tr_common = (probe && strcmp(probe, "Roger Federer") == 0) ||
+                           (ioc0 && strcmp(ioc0, "SUI") == 0 && ioc1 && strcmp(ioc1, "ESP") == 0);
+        if (is_tr_common) {
             g_tr_common_sto = sto_obj;
             g_sto_tbl_dob = -1;
+            g_sto_tbl_country = 31;
             for (int t = 7; t <= 13; t++) {
                 const char *s = g_real_sto_lookup(sto_obj, t, 0);
                 if (s && s[0]) {
@@ -2308,7 +2392,21 @@ static const char *__fastcall hk_StoLookup(void *sto_obj, void *edx, int table_i
                     }
                 }
             }
-            log_msg("[VT4-Mod] Identified TR_COMMON.sto object: %p (dob_tbl=%d)", sto_obj, g_sto_tbl_dob);
+            /* Verify 200-country localized table index (table 31 in XML2: flag 44 == player 1 Nadal country) */
+            const char *nadal_country = g_real_sto_lookup(sto_obj, 7, 1);
+            const char *t31_44 = g_real_sto_lookup(sto_obj, 31, 44);
+            if (nadal_country && nadal_country[0] && (!t31_44 || strcmp(t31_44, nadal_country) != 0)) {
+                for (int t = 15; t <= 35; t++) {
+                    const char *cand = g_real_sto_lookup(sto_obj, t, 44);
+                    if (cand && strcmp(cand, nadal_country) == 0) {
+                        g_sto_tbl_country = t;
+                        break;
+                    }
+                }
+            }
+            const char *c44 = g_real_sto_lookup(sto_obj, g_sto_tbl_country, 44);
+            log_msg("[VT4-Mod] Identified TR_COMMON.sto object: %p (dob_tbl=%d, country_tbl=%d, flag44=\"%s\")",
+                    sto_obj, g_sto_tbl_dob, g_sto_tbl_country, c44 ? c44 : "");
         }
     }
     if (sto_obj == g_tr_common_sto) {
@@ -2319,13 +2417,20 @@ static const char *__fastcall hk_StoLookup(void *sto_obj, void *edx, int table_i
                 log_msg("[VT4-Mod] Auto-detected TR_COMMON.sto DOB table_id=%d (\"%s\")", table_id, fed);
             }
         }
+        if (g_has_custom_roster && table_id == g_sto_tbl_country &&
+            g_loading_bio_char_id >= 26 && g_loading_bio_char_id < MAX_ROSTER_PLAYERS) {
+            int flg = g_player_flags[g_loading_bio_char_id];
+            if (flg >= 0 && flg < 200) {
+                return g_real_sto_lookup(sto_obj, g_sto_tbl_country, flg);
+            }
+        }
         if (g_has_custom_roster && table_id >= 0 && table_id <= 14 && row_id >= 26 && row_id < MAX_ROSTER_PLAYERS) {
             if ((g_sto_tbl_dob >= 0 && table_id == g_sto_tbl_dob) || table_id == 10) {
                 return g_custom_dob[row_id - 26];
             }
             if (table_id == 7) {
                 int flg = g_player_flags[row_id];
-                return g_real_sto_lookup(sto_obj, 16, (flg >= 0 && flg < 200) ? flg : 0);
+                return g_real_sto_lookup(sto_obj, g_sto_tbl_country, (flg >= 0 && flg < 200) ? flg : 0);
             }
             if (table_id == 11) return g_bio_ht_cm[row_id - 26];
             if (table_id == 12) return g_bio_ht_ft[row_id - 26];
@@ -2379,6 +2484,7 @@ typedef const char *(__cdecl *PlayerDB_StrId_t)(int id);
 typedef void       *(__cdecl *PlayerDB_FStrOut_t)(void *out_fstr, int id);
 typedef uint8_t     (__cdecl *PlayerDB_ModelPrefix_t)(void *sb, int id);
 typedef void *      (__thiscall *StringBuilder_Append_t)(void *sb, const char *s);
+typedef void *      (__thiscall *FStrCtorCStr_t)(void *out_fstr, const char *s);
 typedef int         (__thiscall *FwDB_GetInt_t)(void *fwdb, int row);
 typedef float       (__thiscall *FwDB_GetFloat_t)(void *fwdb, int row);
 typedef const char *(__thiscall *FwDB_GetStr_t)(void *fwdb, int row);
@@ -2403,12 +2509,16 @@ static PlayerDB_ModelPrefix_t g_real_pdb_get_model_prefix = NULL;
 static int __cdecl hk_PlayerDB_GetCount(void) { return MAX_ROSTER_PLAYERS; }
 
 static const char *__cdecl hk_PlayerDB_GetCode(int id) {
+    if (id >= 26 && id < 38) return g_custom_codes[id - 26];
     if (id >= 38 && id < MAX_ROSTER_PLAYERS) return g_extra_players[id - 38].code;
     return g_real_pdb_get_code ? g_real_pdb_get_code(id) : "FED";
 }
 
 static int __cdecl hk_PlayerDB_FindByCode(const char *code) {
     if (code) {
+        for (int i = 0; i < 12; i++) {
+            if (_stricmp(code, g_custom_codes[i]) == 0) return 26 + i;
+        }
         for (int i = 0; i < NUM_EXTRA_PLAYERS; i++) {
             if (_stricmp(code, g_extra_players[i].code) == 0) return 38 + i;
         }
@@ -2417,27 +2527,43 @@ static int __cdecl hk_PlayerDB_FindByCode(const char *code) {
 }
 
 static uint8_t __cdecl hk_PlayerDB_IsMan(int id) {
+    if (id >= 26 && id < 38) return g_custom_man[id - 26];
     if (id >= 38 && id < MAX_ROSTER_PLAYERS) return g_extra_players[id - 38].man;
     return g_real_pdb_is_man ? g_real_pdb_is_man(id) : 1;
 }
 
 static int __cdecl hk_PlayerDB_GetType(int id) {
-    if (id >= 38 && id < MAX_ROSTER_PLAYERS) return 0;
+    if (id >= 26 && id < MAX_ROSTER_PLAYERS) return 0;
     return g_real_pdb_get_type ? g_real_pdb_get_type(id) : 0;
 }
 
 static void *__cdecl hk_PlayerDB_GetStyleName(void *out_fstr, int id) {
-    if (id >= 38 && id < MAX_ROSTER_PLAYERS) id = (int)g_extra_players[id - 38].playstyle_proxy;
+    if (id >= 0 && id < MAX_ROSTER_PLAYERS) {
+        uint8_t st = g_custom_player_stats[id].playstyle_enum;
+        if (st > 0 && st < VT4_PLAYSTYLE_COUNT && out_fstr) {
+            ((FStrCtorCStr_t)0x0040e430)(out_fstr, g_vt4_playstyle_names[st]);
+            return out_fstr;
+        }
+    }
+    if (id >= 26 && id < 38) id = (int)g_custom_playstyle_proxy[id - 26];
+    else if (id >= 38 && id < MAX_ROSTER_PLAYERS) id = (int)g_extra_players[id - 38].playstyle_proxy;
     return g_real_pdb_get_style_name ? g_real_pdb_get_style_name(out_fstr, id) : out_fstr;
 }
 
 static int __cdecl hk_PlayerDB_GetStyleEnum(int id) {
-    if (id >= 38 && id < MAX_ROSTER_PLAYERS) id = (int)g_extra_players[id - 38].playstyle_proxy;
+    if (id >= 0 && id < MAX_ROSTER_PLAYERS) {
+        uint8_t st = g_custom_player_stats[id].playstyle_enum;
+        if (st > 0 && st < VT4_PLAYSTYLE_COUNT) {
+            return (int)st;
+        }
+    }
+    if (id >= 26 && id < 38) id = (int)g_custom_playstyle_proxy[id - 26];
+    else if (id >= 38 && id < MAX_ROSTER_PLAYERS) id = (int)g_extra_players[id - 38].playstyle_proxy;
     return g_real_pdb_get_style_enum ? g_real_pdb_get_style_enum(id) : 0;
 }
 
 static uint8_t __cdecl hk_PlayerDB_IsType3(int id) {
-    if (id >= 38 && id < MAX_ROSTER_PLAYERS) return 0;
+    if (id >= 26 && id < MAX_ROSTER_PLAYERS) return 0;
     return g_real_pdb_is_type3 ? g_real_pdb_is_type3(id) : 0;
 }
 
@@ -2454,32 +2580,36 @@ static const char *__cdecl hk_PlayerDB_GetWeight(int id) {
 }
 
 static uint8_t __cdecl hk_PlayerDB_GetBackHand2H(int id) {
+    if (id >= 26 && id < 38) return g_custom_bh2[id - 26];
     if (id >= 38 && id < MAX_ROSTER_PLAYERS) return g_extra_players[id - 38].bh2;
     return g_real_pdb_get_bh2 ? g_real_pdb_get_bh2(id) : 0;
 }
 
 static uint8_t __cdecl hk_PlayerDB_GetLefty(int id) {
+    if (id >= 26 && id < 38) return g_custom_lefty[id - 26];
     if (id >= 38 && id < MAX_ROSTER_PLAYERS) return g_extra_players[id - 38].lefty;
     return g_real_pdb_get_lefty ? g_real_pdb_get_lefty(id) : 0;
 }
 
 static int __cdecl hk_PlayerDB_GetTension(int id) {
-    if (id >= 38 && id < MAX_ROSTER_PLAYERS) return 0;
+    if (id >= 26 && id < MAX_ROSTER_PLAYERS) return 0;
     return g_real_pdb_get_tension ? g_real_pdb_get_tension(id) : 0;
 }
 
 static int __cdecl hk_PlayerDB_GetWtDblsPt(int id) {
-    if (id >= 38 && id < MAX_ROSTER_PLAYERS) return 3500;
+    if (id >= 26 && id < MAX_ROSTER_PLAYERS) return 3500;
     return g_real_pdb_get_wtdbls ? g_real_pdb_get_wtdbls(id) : 3500;
 }
 
 static const char *__cdecl hk_PlayerDB_GetShortName(int id) {
+    if (id >= 26 && id < 38) return g_custom_short_upper[id - 26];
     if (id >= 38 && id < MAX_ROSTER_PLAYERS) return g_extra_players[id - 38].short_name;
     return g_real_pdb_get_short_name ? g_real_pdb_get_short_name(id) : "";
 }
 
 static void *__cdecl hk_PlayerDB_GetVoiceSE(void *out_fstr, int id) {
-    if (id >= 38 && id < MAX_ROSTER_PLAYERS) id = (int)g_extra_players[id - 38].bone_proxy;
+    if (id >= 26 && id < 38) id = (int)g_custom_bone_proxy[id - 26];
+    else if (id >= 38 && id < MAX_ROSTER_PLAYERS) id = (int)g_extra_players[id - 38].bone_proxy;
     return g_real_pdb_get_voice_se ? g_real_pdb_get_voice_se(out_fstr, id) : out_fstr;
 }
 
@@ -2490,6 +2620,13 @@ static int g_agassi_hovered_cs = 0;
 static uint8_t __cdecl hk_PlayerDB_GetModelPrefix(void *sb, int id) {
     if (id == 29 && g_agassi_skin == 1) {
         ((StringBuilder_Append_t)0x004157b0)(sb, "#/Player/Model/P_M_AG2");
+        return 0;
+    }
+    if (id >= 26 && id < 38) {
+        char buf[64];
+        snprintf(buf, sizeof(buf), "#/Player/Model/P_%c_%s",
+                 g_custom_man[id - 26] ? 'M' : 'W', g_custom_codes[id - 26]);
+        ((StringBuilder_Append_t)0x004157b0)(sb, buf);
         return 0;
     }
     if (id >= 38 && id < MAX_ROSTER_PLAYERS) {
@@ -2504,14 +2641,15 @@ static uint8_t __cdecl hk_PlayerDB_GetModelPrefix(void *sb, int id) {
 
 static const char *__fastcall hk_ModelSdo_GetAuthor(void *fwdb, void *edx, int row) {
     int id = row - 0x4c;
-    if (id == 29) return "LG";
+    if (id >= 26 && id < 38) return g_custom_author[id - 26];
     if (id >= 38 && id < MAX_ROSTER_PLAYERS) return g_extra_players[id - 38].author;
     return ((FwDB_GetStr_t)0x00625340)(fwdb, row);
 }
 
 static float __fastcall hk_ServeMin_GetFloat(void *fwdb, void *edx, int row) {
     int id = row - 0x98;
-    if (id >= 38 && id < MAX_ROSTER_PLAYERS) row = (int)g_extra_players[id - 38].playstyle_proxy + 0x98;
+    if (id >= 26 && id < 38) row = (int)g_custom_playstyle_proxy[id - 26] + 0x98;
+    else if (id >= 38 && id < MAX_ROSTER_PLAYERS) row = (int)g_extra_players[id - 38].playstyle_proxy + 0x98;
     return ((FwDB_GetFloat_t)0x006252e0)(fwdb, row);
 }
 
@@ -2945,6 +3083,40 @@ static void *g_pCardNameTex[MAX_ROSTER_PLAYERS] = { NULL };
 static void *g_pCardNameShadowTex[MAX_ROSTER_PLAYERS] = { NULL };
 static void *g_pTexBadgeP1 = NULL;
 static void *g_pTexBadgeP2 = NULL;
+static int g_roster_names_loaded = 0;
+static int g_roster_hud_tex_loaded = 0;
+
+static void release_d3d_ptr(void **pp) {
+    if (pp && *pp) {
+        void *obj = *pp;
+        if (*(void ***)obj) {
+            typedef ULONG (__stdcall *Rel_t)(void *);
+            ((Rel_t)(*(void ***)obj)[2])(obj);
+        }
+        *pp = NULL;
+    }
+}
+
+static void release_roster_default_pool_textures(void) {
+    release_d3d_ptr(&g_pTexPillLeft);
+    release_d3d_ptr(&g_pTexPillRight);
+    for (int i = 0; i < NUM_ROSTER_PAGES; i++) {
+        release_d3d_ptr(&g_pTexHeaderPage[i]);
+    }
+    release_d3d_ptr(&g_pTexSkinAg91);
+    release_d3d_ptr(&g_pTexSkinAg06);
+    for (int i = 0; i < 4; i++) {
+        release_d3d_ptr(&g_pTexWeaponPill[i]);
+    }
+    release_d3d_ptr(&g_pTexBadgeP1);
+    release_d3d_ptr(&g_pTexBadgeP2);
+    for (int i = 0; i < MAX_ROSTER_PLAYERS; i++) {
+        release_d3d_ptr(&g_pCardNameTex[i]);
+        release_d3d_ptr(&g_pCardNameShadowTex[i]);
+    }
+    g_roster_names_loaded = 0;
+    g_roster_hud_tex_loaded = 0;
+}
 
 static void init_roster_card_textures(void *dev) {
     static int s_eye_loaded = 0;
@@ -2967,9 +3139,8 @@ static void init_roster_card_textures(void *dev) {
         }
     }
 
-    static int s_names_loaded = 0;
-    if (!s_names_loaded && g_tr_common_sto) {
-        s_names_loaded = 1;
+    if (!g_roster_names_loaded && g_tr_common_sto) {
+        g_roster_names_loaded = 1;
         g_pTexBadgeP1 = create_text_texture(dev, "1", 22, 22, 15, 1, 0xFFFFFF);
         g_pTexBadgeP2 = create_text_texture(dev, "2", 22, 22, 15, 1, 0xFFFFFF);
         for (int id = 0; id < MAX_ROSTER_PLAYERS; id++) {
@@ -2998,9 +3169,8 @@ static void render_roster_pagination_hud(void *dev) {
     uint32_t full_vp[6] = { 0, 0, g_cfg_width, g_cfg_height, 0, 0x3f800000 };
     if (set_vp) set_vp(dev, full_vp);
 
-    static int s_tex_init_done = 0;
-    if (!s_tex_init_done) {
-        s_tex_init_done = 1;
+    if (!g_roster_hud_tex_loaded) {
+        g_roster_hud_tex_loaded = 1;
         g_pTexPillLeft  = create_text_texture(dev, "< Q / LB", 96, 36, 17, 1, 0xFFFFFF);
         g_pTexPillRight = create_text_texture(dev, "E / RB >", 96, 36, 17, 1, 0xFFFFFF);
         g_pTexHeaderPage[0] = create_text_texture(dev, "PAGINA 1/4: ACTUAL & NEXT-GEN (2015-2026)", 412, 36, 16, 1, 0xFFFFFF);
@@ -3278,6 +3448,7 @@ static HRESULT __stdcall hk_Reset(void *dev, void *pp) {
         ((Rel_t)vtbl[2])(g_pOverlaySB);
         g_pOverlaySB = NULL;
     }
+    release_roster_default_pool_textures();
     ngfx_on_reset();
     return g_real_reset(dev, pp);
 }
@@ -3294,13 +3465,12 @@ static HRESULT __stdcall hk_CreateRenderTarget(
 {
     UINT orig_w = Width, orig_h = Height;
     log_msg("[VT4-Mod] hk_CreateRenderTarget: req=%ux%u fmt=%lu msaa=%lu", orig_w, orig_h, (unsigned long)Format, (unsigned long)MultiSample);
-    if ((Width == 640 && Height == 480) || (Width == 1280 && Height == 720)) {
+    if ((Width == 640 && Height == 480) || (Width == 1280 && Height == 720) ||
+        (Width == g_cfg_width && Height == g_cfg_height)) {
         Width = g_cfg_width;
         Height = g_cfg_height;
-        if (g_cfg_antialiasing > 0) {
-            MultiSample = g_cfg_antialiasing;
-            MultisampleQuality = 0;
-        }
+        MultiSample = g_cfg_antialiasing;
+        MultisampleQuality = 0;
         log_msg("[VT4-Mod] hk_CreateRenderTarget: upscaling 3D target (%ux%u) -> %ux%u (MSAA=%u)",
                 orig_w, orig_h, Width, Height, MultiSample);
     }
@@ -3329,10 +3499,8 @@ static HRESULT __stdcall hk_CreateDepthStencilSurface(
         (Width == g_cfg_width && Height == g_cfg_height)) {
         Width = g_cfg_width;
         Height = g_cfg_height;
-        if (g_cfg_antialiasing > 0) {
-            MultiSample = g_cfg_antialiasing;
-            MultisampleQuality = 0;
-        }
+        MultiSample = g_cfg_antialiasing;
+        MultisampleQuality = 0;
         log_msg("[VT4-Mod] hk_CreateDepthStencilSurface: depth buffer (%ux%u) -> %ux%u (MSAA=%u)",
                 orig_w, orig_h, Width, Height, MultiSample);
     }
@@ -3373,6 +3541,34 @@ static HRESULT __stdcall hk_CreateTexture(
     return g_real_createtexture(dev, Width, Height, Levels, Usage, Format, Pool, ppTexture, pSharedHandle);
 }
 
+static void get_monitor_rect_for_hwnd(HWND hwnd, int *out_x, int *out_y, int *out_w, int *out_h) {
+    if (hwnd) {
+        HMONITOR hMon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+        if (hMon) {
+            MONITORINFO mi;
+            mi.cbSize = sizeof(mi);
+            if (GetMonitorInfoA(hMon, &mi)) {
+                int mw = mi.rcMonitor.right - mi.rcMonitor.left;
+                int mh = mi.rcMonitor.bottom - mi.rcMonitor.top;
+                if (mw > 0 && mh > 0) {
+                    *out_x = mi.rcMonitor.left;
+                    *out_y = mi.rcMonitor.top;
+                    *out_w = mw;
+                    *out_h = mh;
+                    return;
+                }
+            }
+        }
+    }
+    int sw = GetSystemMetrics(SM_CXSCREEN);
+    int sh = GetSystemMetrics(SM_CYSCREEN);
+    if (sw <= 0 || sh <= 0) { sw = 1280; sh = 720; }
+    *out_x = 0;
+    *out_y = 0;
+    *out_w = sw;
+    *out_h = sh;
+}
+
 static RECT g_windowed_rect = {0};
 static DWORD g_windowed_style = 0;
 
@@ -3384,12 +3580,12 @@ static void toggle_fullscreen(HWND hwnd) {
         GetWindowRect(hwnd, &g_windowed_rect);
         g_windowed_style = GetWindowLongA(hwnd, GWL_STYLE);
 
-        int scr_w = GetSystemMetrics(SM_CXSCREEN);
-        int scr_h = GetSystemMetrics(SM_CYSCREEN);
+        int mon_x = 0, mon_y = 0, mon_w = 0, mon_h = 0;
+        get_monitor_rect_for_hwnd(hwnd, &mon_x, &mon_y, &mon_w, &mon_h);
 
         SetWindowLongA(hwnd, GWL_STYLE, WS_POPUP | WS_VISIBLE);
-        SetWindowPos(hwnd, HWND_TOP, 0, 0, scr_w, scr_h, SWP_FRAMECHANGED | SWP_SHOWWINDOW);
-        ShowWindow(hwnd, SW_SHOWMAXIMIZED);
+        SetWindowPos(hwnd, HWND_TOP, mon_x, mon_y, mon_w, mon_h, SWP_FRAMECHANGED | SWP_SHOWWINDOW);
+        ShowWindow(hwnd, SW_SHOWNORMAL);
         UpdateWindow(hwnd);
         SetForegroundWindow(hwnd);
 
@@ -3398,7 +3594,7 @@ static void toggle_fullscreen(HWND hwnd) {
         if (wm) {
             *(uint8_t *)(wm + 0x08) = 1;
         }
-        log_msg("[VT4-Mod] Fullscreen enabled: %dx%d (borderless)", scr_w, scr_h);
+        log_msg("[VT4-Mod] Fullscreen enabled: pos=(%d,%d) %dx%d (borderless)", mon_x, mon_y, mon_w, mon_h);
     } else {
         int w = g_windowed_rect.right - g_windowed_rect.left;
         int h = g_windowed_rect.bottom - g_windowed_rect.top;
@@ -4328,7 +4524,43 @@ static UINT g_d3d_sdk_ver = 32;
 
 static HRESULT __stdcall hk_CreateDevice(void *self, UINT adapter, DWORD devtype, HWND focus,
                                          DWORD flags, VT4_D3DPRESENT_PARAMETERS *pp, void **ppdev) {
+    static int s_gpu_logged = 0;
+    if (!s_gpu_logged && self && *(void ***)self) {
+        s_gpu_logged = 1;
+        typedef HRESULT (__stdcall *GetAdapterIdent_t)(void *, UINT, DWORD, void *);
+        GetAdapterIdent_t fn_id = (GetAdapterIdent_t)(*(void ***)self)[5];
+        if (fn_id) {
+            struct {
+                char Driver[512];
+                char Description[512];
+                char DeviceName[32];
+                uint64_t DriverVersion;
+                uint32_t VendorId;
+                uint32_t DeviceId;
+                uint32_t SubSysId;
+                uint32_t Revision;
+                uint8_t  Guid[16];
+                uint32_t WHQLLevel;
+            } ident;
+            memset(&ident, 0, sizeof(ident));
+            if (SUCCEEDED(fn_id(self, adapter, 0, &ident))) {
+                log_msg("[VT4-Env] GPU[%u]=%.128s | Driver=%.64s | Vendor=0x%04X Dev=0x%04X D3D9Ex=%d",
+                        adapter, ident.Description, ident.Driver, ident.VendorId, ident.DeviceId, g_d3d_is_ex);
+            }
+        }
+    }
     log_msg("[VT4-Mod] CreateDevice called: adapter=%u type=%u focus=%p flags=%08x", adapter, devtype, focus, flags);
+    if (touch_gamepad_is_wine() && !g_cfg_windowed && g_cfg_perf_profile == 2) {
+        int sw = GetSystemMetrics(SM_CXSCREEN);
+        int sh = GetSystemMetrics(SM_CYSCREEN);
+        if (sw > 0 && sh > 0 && (g_cfg_width != (uint32_t)sw || g_cfg_height != (uint32_t)sh)) {
+            g_cfg_width = (uint32_t)sw;
+            g_cfg_height = (uint32_t)sh;
+            *(uint32_t *)0x00a75d24 = g_cfg_width;
+            *(uint32_t *)0x00a75d28 = g_cfg_height;
+            log_msg("[VT4-Mod] Wine/Winlator mobile borderless synced 1:1 -> %ux%u", g_cfg_width, g_cfg_height);
+        }
+    }
     if (pp) {
         log_pp("raw in", pp);
         pp->BackBufferWidth = g_cfg_width;
@@ -4420,13 +4652,15 @@ static HRESULT __stdcall hk_CreateDevice(void *self, UINT adapter, DWORD devtype
         int scr_h = GetSystemMetrics(SM_CYSCREEN);
 
         if (!g_cfg_windowed) {
+            int mon_x = 0, mon_y = 0, mon_w = 0, mon_h = 0;
+            get_monitor_rect_for_hwnd(g_game_hwnd, &mon_x, &mon_y, &mon_w, &mon_h);
             SetWindowLongA(g_game_hwnd, GWL_STYLE, WS_POPUP | WS_VISIBLE);
-            SetWindowPos(g_game_hwnd, HWND_TOP, 0, 0, scr_w, scr_h, SWP_SHOWWINDOW | SWP_FRAMECHANGED);
-            ShowWindow(g_game_hwnd, SW_SHOWMAXIMIZED);
+            SetWindowPos(g_game_hwnd, HWND_TOP, mon_x, mon_y, mon_w, mon_h, SWP_SHOWWINDOW | SWP_FRAMECHANGED);
+            ShowWindow(g_game_hwnd, SW_SHOWNORMAL);
             UpdateWindow(g_game_hwnd);
             SetForegroundWindow(g_game_hwnd);
             g_is_fullscreen = 1;
-            log_msg("[VT4-Mod] Window geometry: Fullscreen Borderless (%dx%d)", scr_w, scr_h);
+            log_msg("[VT4-Mod] Window geometry: Fullscreen Borderless pos=(%d,%d) %dx%d", mon_x, mon_y, mon_w, mon_h);
         } else {
             RECT wr = { 0, 0, g_cfg_width, g_cfg_height };
             DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_VISIBLE;
@@ -5663,6 +5897,13 @@ static void sample_p1_override_input(uint8_t *out3) {
         if (is_key_down('X') || is_key_down('L') || (xbtns & 0x4000))                           m |= 2u; // Slice   / X
         if (is_key_down('C') || is_key_down('K') || (xbtns & 0x2000))                           m |= 4u; // Lob     / B
         if (is_key_down('V') || is_key_down('I') || (xbtns & 0x8000))                           m |= 8u; // Dropshot/ Y
+        {
+            uint8_t sega_b = out3[2];
+            if (sega_b & 0x10u)      m |= 2u; /* Slice */
+            else if (sega_b & 0x01u) m |= 1u; /* Topspin */
+            if (sega_b & 0x02u)      m |= 4u; /* Lob */
+            if (sega_b & 0x04u)      m |= 8u; /* Dropshot */
+        }
         s_p1_cur_mask = m;
         rising = (uint8_t)(s_p1_cur_mask & ~s_p1_prev_mask);
         if (rising) {
@@ -5682,7 +5923,7 @@ static void sample_p1_override_input(uint8_t *out3) {
     if (p1_state == 2 || p1_state == 3 || p1_state == 10 || p1_state == 11) {
         s_buf_ticks = 0;
         s_buf_mask = 0;
-    } else if (!sega_edge_only || (p1_state >= 4 && p1_state <= 9) || p1_state == 0 || p1_state == 1 || p1_state < 0) {
+    } else {
         emit = (uint8_t)(rising | s_p1_cur_mask);
         if (!emit && s_buf_ticks > 0) {
             emit = s_buf_mask;
@@ -5698,12 +5939,21 @@ static void sample_p1_override_input(uint8_t *out3) {
     static int s_itest_init = 0;
     static int s_itest_on = 0;
     static int s_itest_cnt = 0;
+    static uint32_t s_idiag_cnt = 0;
     if (!s_itest_init) {
         s_itest_init = 1;
         char ibuf[16];
         if (GetEnvironmentVariableA("VT4_INPUT_TEST", ibuf, sizeof(ibuf)) > 0 && ibuf[0] == '1') {
             s_itest_on = 1;
         }
+    }
+    if (g_cfg_perf_profile == 2 && g_live_match_frame != 0 && s_idiag_cnt < 16u &&
+        (xbtns != 0 || (out3[2] & 0x17u) || emit != 0)) {
+        s_idiag_cnt++;
+        log_msg("[VT4-InputDiag] tick=%u p1=%d st=%d edge=%u xb=0x%04x dx=%d dy=%d btns=0x%02x mask=0x%x->0x%x emit=0x%x buf=%d",
+                cur_t, g_vp_p1_id, p1_state, (unsigned)sega_edge_only, (unsigned)xbtns,
+                (int)(int8_t)out3[0], (int)(int8_t)out3[1], (unsigned)out3[2],
+                (unsigned)s_p1_prev_mask, (unsigned)s_p1_cur_mask, (unsigned)emit, s_buf_ticks);
     }
     if (s_itest_on && s_itest_cnt < 80 && (out3[0] || out3[1] || (out3[2] & 0x1Fu))) {
         s_itest_cnt++;
@@ -6827,7 +7077,9 @@ static int verify_vt4_exe_signature(void) {
     if ((uintptr_t)hMod != 0x00400000u) {
         log_msg("[VT4-Mod] ERROR: Unsupported VT4.exe base address %p (expected 0x00400000)! Aborting memory patches and running vanilla.", hMod);
         show_unsupported_exe_warning(
-            "Unsupported VT4.exe image base detected (expected PC v1.0 unpacked at 0x00400000).\n"
+            "Unsupported VT4.exe image base detected.\n"
+            "VT4 Legends requires the unpacked PC v1.0 VT4.exe (5,059,400 bytes, base 0x00400000),\n"
+            "and xlive.dll must sit in the same folder as VT4.exe.\n"
             "Memory patches were safely aborted; running vanilla GFWL compatibility only.\n"
             "See xlive_mod.log for details.");
         return 0;
@@ -6850,8 +7102,9 @@ static int verify_vt4_exe_signature(void) {
             log_msg("[VT4-Mod] ERROR: Unsupported/packed VT4.exe binary (signature mismatch at VA 0x%08x)! Aborting memory patches and running vanilla.",
                     (unsigned int)checks[i].va);
             show_unsupported_exe_warning(
-                "Unsupported or packed/encrypted VT4.exe binary detected.\n"
-                "VT4 Legends requires the unpacked PC v1.0 executable.\n"
+                "Unsupported or packed/encrypted (SecuROM/Steam) VT4.exe binary detected.\n"
+                "VT4 Legends requires the unpacked PC v1.0 VT4.exe (5,059,400 bytes, base 0x00400000),\n"
+                "and xlive.dll must sit in the same folder as VT4.exe.\n"
                 "Memory patches were safely aborted; see xlive_mod.log for details.");
             return 0;
         }
@@ -6878,6 +7131,29 @@ static void detect_custom_roster_assets(void) {
 static void apply_dpi_awareness(void) {
     HMODULE hUser32 = GetModuleHandleA("user32.dll");
     if (!hUser32) hUser32 = LoadLibraryA("user32.dll");
+    if (hUser32) {
+        typedef BOOL (__stdcall *SetProcessDpiAwarenessContext_t)(HANDLE);
+        SetProcessDpiAwarenessContext_t fn_ctx =
+            (SetProcessDpiAwarenessContext_t)GetProcAddress(hUser32, "SetProcessDpiAwarenessContext");
+        if (fn_ctx && fn_ctx((HANDLE)(intptr_t)-4)) { /* DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 */
+            log_msg("[VT4-Mod] SetProcessDpiAwarenessContext(PMv2) -> 1");
+            return;
+        }
+    }
+    HMODULE hShcore = GetModuleHandleA("shcore.dll");
+    if (!hShcore) hShcore = LoadLibraryA("shcore.dll");
+    if (hShcore) {
+        typedef HRESULT (__stdcall *SetProcessDpiAwareness_t)(int);
+        SetProcessDpiAwareness_t fn_sc =
+            (SetProcessDpiAwareness_t)GetProcAddress(hShcore, "SetProcessDpiAwareness");
+        if (fn_sc) {
+            HRESULT hr = fn_sc(2); /* PROCESS_PER_MONITOR_DPI_AWARE */
+            if (SUCCEEDED(hr) || hr == (HRESULT)0x80070005L) { /* S_OK or E_ACCESSDENIED (already set) */
+                log_msg("[VT4-Mod] SetProcessDpiAwareness(PM) -> 0x%08lx", (unsigned long)hr);
+                return;
+            }
+        }
+    }
     if (hUser32) {
         typedef BOOL (__stdcall *SetProcessDPIAware_t)(void);
         SetProcessDPIAware_t fn = (SetProcessDPIAware_t)GetProcAddress(hUser32, "SetProcessDPIAware");
@@ -7100,11 +7376,10 @@ static void apply_vt4_patches(void) {
         { uint32_t v3 = (uint32_t)(ap_base + 12); patch_bytes(0x4e175e, &v3, 4); patch_bytes(0x4e191a, &v3, 4); }
         { uint32_t v4 = (uint32_t)(ap_base + 16); patch_bytes(0x4e1780, &v4, 4); patch_bytes(0x4e193c, &v4, 4); }
 
-        // Clone 60-float bone scale table (0x007b9230[26]) -> g_player_bone_scales[59] matched to each star's base .sdo skeleton
+        // Clone 60-float bone scale table (0x007b9230[26]) -> g_player_bone_scales[84] matched to each star's base .sdo skeleton
         memcpy(g_player_bone_scales, (const void *)0x007b9230, 26 * 240);
-        static const uint8_t proxy_bone_base[12] = { 2, 3, 14, 1, 1, 4, 17, 18, 20, 17, 1, 19 };
         for (int i = 0; i < 12; i++) {
-            memcpy(&g_player_bone_scales[(26 + i) * 60], &g_player_bone_scales[proxy_bone_base[i] * 60], 240);
+            memcpy(&g_player_bone_scales[(26 + i) * 60], &g_player_bone_scales[g_custom_bone_proxy[i] * 60], 240);
         }
         for (int i = 0; i < NUM_EXTRA_PLAYERS; i++) {
             memcpy(&g_player_bone_scales[(38 + i) * 60], &g_player_bone_scales[g_extra_players[i].bone_proxy * 60], 240);
@@ -7176,7 +7451,7 @@ static void apply_vt4_patches(void) {
         init_custom_bio_strings();
         patch_call(0x0043CAC9, (void *)hk_Loading_SetPlayerPhoto);
         patch_call(0x005e5e0e, (void *)hk_Loading_SetBioCard);
-        log_msg("[VT4-Mod] Fase 2 + Page 3 + Page 4 Roster Expansion active: IDs 26..83 (%d players, %d pages, TR_COMMON + Loading bio/photo hooks)",
+        log_msg("[VT4-Mod] Fase 2 + Page 3 + Page 4 Roster Expansion active: IDs 0..83 (%d players, %d pages, Prime Stats + 22 PlayStyles + TR_COMMON country_tbl + Loading bio/photo hooks)",
                 MAX_ROSTER_PLAYERS, NUM_ROSTER_PAGES);
     } else {
         log_msg("[VT4-Mod] Safe Core Mode active: keeping vanilla 26+2 roster untouched (no custom .sdo/.dds pack)");
@@ -7462,9 +7737,6 @@ static void apply_vt4_patches(void) {
 uint32_t __stdcall xlive_2(void) { return 0; }    // XWSACleanup
 uint32_t __stdcall xlive_52(void) { return 0; }   // XNetCleanup
 static uint32_t g_render_calls = 0;
-static int g_shot_done60 = 0;
-static int g_shot_done240 = 0;
-static int g_start_pressed = 0;
 uint32_t __stdcall xlive_5002(void) {             // XLiveRender (called every frame!)
     g_render_calls++;
     if (g_d3d_device && *(void ***)g_d3d_device) {
@@ -7531,16 +7803,29 @@ uint32_t __stdcall xlive_5002(void) {             // XLiveRender (called every f
 uint32_t __stdcall xlive_5003(void) { return 0; } // XLiveUninitialize
 uint32_t __stdcall xlive_5310(void) { return 0; } // XOnlineStartup
 uint32_t __stdcall xlive_5311(void) { return 0; } // XOnlineCleanup
+uint32_t __stdcall xlive_42(void) { return (uint32_t)WSAGetLastError(); } // XSocketWSAGetLastError
+uint32_t __stdcall xlive_43(void) { return 0; }
+uint32_t __stdcall xlive_75(void) { return 1; } // XNetGetEthernetLinkStatus
+uint32_t __stdcall xlive_5006(void) { return 0; } // XLiveOnDestroyDevice
+uint32_t __stdcall xlive_5305(void) { return 0; }
+uint32_t __stdcall xlive_5377(void) { return 0; }
 
 // ============================================================================
 // 1 argument (ret 4)
 // ============================================================================
 uint32_t __stdcall xlive_4(uint32_t s) { return closesocket((SOCKET)s); } // XSocketClose
+uint32_t __stdcall xlive_26(uint32_t netlong) { return ntohl(netlong); } // XSocketNTOHL
 uint32_t __stdcall xlive_27(const char *cp) { return cp ? inet_addr(cp) : 0; } // XSocketInet_Addr
+uint32_t __stdcall xlive_28(uint32_t err) { WSASetLastError((int)err); return 0; } // XSocketWSASetLastError
 uint32_t __stdcall xlive_37(uint32_t hostlong) { return htonl(hostlong); } // XSocketHTONL
 uint32_t __stdcall xlive_38(uint32_t netshort) { return ntohs((uint16_t)netshort); } // XSocketNTOHS
+uint32_t __stdcall xlive_39(uint32_t hostlong) { return htonl(hostlong); } // XSocketHTONL alt
 uint32_t __stdcall xlive_40(uint32_t hostshort) { return htons((uint16_t)hostshort); } // XSocketHTONS
 uint32_t __stdcall xlive_51(uint32_t p) { return 0; } // XNetStartup
+uint32_t __stdcall xlive_56(uint32_t pKey) { return 0; } // XNetUnregisterKey
+uint32_t __stdcall xlive_65(uint32_t addr) { return 0; } // XNetConnect
+uint32_t __stdcall xlive_66(uint32_t addr) { return 2; } // XNetGetConnectStatus (CONNECTED)
+uint32_t __stdcall xlive_68(void *pDns) { return 0; } // XNetDnsRelease
 uint32_t __stdcall xlive_72(uint32_t p) { return 0; } // XNetQosRelease
 uint32_t __stdcall xlive_73(void *pAddr) { // XNetGetTitleXnAddr
     if (pAddr) memset(pAddr, 0, 36);
@@ -7573,11 +7858,46 @@ uint32_t __stdcall xlive_1082(void *pOverlapped) { // XGetOverlappedExtendedErro
     }
     return 0;
 }
+uint32_t __stdcall xlive_5000(void *pInit) { return 0; } // XLiveInitialize
+uint32_t __stdcall xlive_5001(void *pInput) { return 0; } // XLiveInput
+uint32_t __stdcall xlive_5004(uint32_t pos) { return 0; } // XLiveSetGuidePosition
 uint32_t __stdcall xlive_5007(uint32_t pParams) { return 0; } // XLiveOnResetDevice
+#define XLIVE_PBUF_MAGIC 0x58504246u /* 'XPBF' */
+typedef struct {
+    uint32_t magic;
+    uint32_t size;
+} XLivePBufferHdr;
+
+static XLivePBufferHdr *xlive_pbuf_hdr_mut(void *pBuf, uint32_t off, uint32_t acc_sz) {
+    if (!pBuf || (uintptr_t)pBuf < 0x10000u + sizeof(XLivePBufferHdr)) return NULL;
+    XLivePBufferHdr *hdr = ((XLivePBufferHdr *)pBuf) - 1;
+    MEMORY_BASIC_INFORMATION mbi;
+    if (!VirtualQuery(hdr, &mbi, sizeof(mbi)) || mbi.State != MEM_COMMIT) return NULL;
+    DWORD prot = mbi.Protect & 0xFF;
+    if (prot != PAGE_READWRITE && prot != PAGE_EXECUTE_READWRITE && prot != PAGE_WRITECOPY) return NULL;
+    if ((uintptr_t)hdr + sizeof(XLivePBufferHdr) > (uintptr_t)mbi.BaseAddress + mbi.RegionSize) return NULL;
+    if (hdr->magic != XLIVE_PBUF_MAGIC) return NULL;
+    if (off > hdr->size || acc_sz > hdr->size - off) return NULL;
+    return hdr;
+}
+
+uint32_t __stdcall xlive_5017(void *pBuf) { // XLivePBufferFree
+    XLivePBufferHdr *hdr = xlive_pbuf_hdr_mut(pBuf, 0, 0);
+    if (hdr) {
+        hdr->magic = 0;
+        HeapFree(GetProcessHeap(), 0, hdr);
+    }
+    return 0;
+}
+uint32_t __stdcall xlive_5022(void *pInfo) { return 0; } // XLiveGetUpdateInformation alt
 uint32_t __stdcall xlive_5030(uint32_t pMsg) { return 0; } // XLivePreTranslateMessage
+uint32_t __stdcall xlive_5032(void *pTitle) { return 0; } // XLiveUninstallTitle
+uint32_t __stdcall xlive_5033(void *pInfo) { return 0; } // XLiveGetUpdateInformation
 uint32_t __stdcall xlive_5038(uint32_t h) { return 0; } // XLiveCloseProtectedDataContext
 uint32_t __stdcall xlive_5215(uint32_t idx) { return 0; } // XShowGuideUI
+uint32_t __stdcall xlive_5250(uint32_t idx) { return 0; } // XShowAchievementsUI
 uint32_t __stdcall xlive_5251(uint32_t h) { return 0; } // XCloseHandle
+uint32_t __stdcall xlive_5255(uint32_t idx) { return 0; } // XShowPlayersUI
 uint32_t __stdcall xlive_5262(uint32_t idx) { // XUserGetSigninState
     uint32_t st = (idx == 0) ? 2 : 0; // 2 = eXUserSigninState_SignedInToLive
     static uint32_t last_log = 0;
@@ -7588,11 +7908,32 @@ uint32_t __stdcall xlive_5262(uint32_t idx) { // XUserGetSigninState
     return st;
 }
 uint32_t __stdcall xlive_5275(uint32_t idx) { return 0; } // XShowFriendsUI
+uint32_t __stdcall xlive_5292(const wchar_t *pPath) { return 0; } // XLiveSetBasePath
+uint32_t __stdcall xlive_5313(uint32_t maxPeers) { return 0; } // XPresenceInitialize
+uint32_t __stdcall xlive_5372(uint32_t a) { return 0; }
 
 // ============================================================================
 // 2 arguments (ret 8)
 // ============================================================================
+uint32_t __stdcall xlive_1(uint32_t wVersion, void *lpWSAData) { return (uint32_t)WSAStartup((WORD)wVersion, (LPWSADATA)lpWSAData); } // XWSAStartup
 uint32_t __stdcall xlive_5(uint32_t s, uint32_t how) { return shutdown((SOCKET)s, how); } // XSocketShutdown
+uint32_t __stdcall xlive_12(uint32_t s, int backlog) { return (uint32_t)listen((SOCKET)s, backlog); } // XSocketListen
+uint32_t __stdcall xlive_53(uint8_t *pb, uint32_t cb) { // XNetRandom
+    if (pb && cb) {
+        uint32_t seed = GetTickCount() ^ 0x5A17C3u;
+        for (uint32_t i = 0; i < cb; i++) {
+            seed = seed * 1664525u + 1013904223u;
+            pb[i] = (uint8_t)((seed >> 16) ^ (i + 1u));
+        }
+    }
+    return 0;
+}
+uint32_t __stdcall xlive_54(void *pxnkid, void *pxnkey) { // XNetCreateKey
+    if (pxnkid) memset(pxnkid, 0, 8);
+    if (pxnkey) memset(pxnkey, 0, 16);
+    return 0;
+}
+uint32_t __stdcall xlive_55(void *pxnkid, void *pxnkey) { return 0; } // XNetRegisterKey
 uint32_t __stdcall xlive_64(uint32_t a, uint32_t b) { return 0; } // XNetUnregisterInAddr
 uint32_t __stdcall xlive_5005(void *pDevice, void *pParams) { // XLiveOnCreateDevice
     log_msg("[VT4-Mod] XLiveOnCreateDevice: D3D9 Device = %p", pDevice);
@@ -7602,6 +7943,21 @@ uint32_t __stdcall xlive_5008(uint32_t a, void **ppEngine) { // XHVCreateEngine
     if (ppEngine) *ppEngine = NULL;
     return 0x80004005; // Disable voice engine cleanly
 }
+uint32_t __stdcall xlive_5016(uint32_t sz, void **ppBuf) { // XLivePBufferAllocate
+    if (!ppBuf) return 0x80070057;
+    uint32_t alloc_sz = sz ? sz : 64;
+    if (alloc_sz > 16u * 1024u * 1024u) return 0x80070057;
+    XLivePBufferHdr *hdr = (XLivePBufferHdr *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof(XLivePBufferHdr) + alloc_sz);
+    if (!hdr) {
+        *ppBuf = NULL;
+        return 0x8007000E;
+    }
+    hdr->magic = XLIVE_PBUF_MAGIC;
+    hdr->size = alloc_sz;
+    *ppBuf = (void *)(hdr + 1);
+    return 0;
+}
+uint32_t __stdcall xlive_5031(const wchar_t *pToken, uint32_t b) { return 0; } // XLiveSetSponsorToken
 uint32_t __stdcall xlive_5036(uint32_t pType, uint32_t *ph) { // XLiveCreateProtectedDataContext
     if (ph) *ph = 1;
     return 0;
@@ -7613,9 +7969,15 @@ uint32_t __stdcall xlive_5260(uint32_t cPanes, uint32_t dwFlags) { // XShowSigni
     log_msg("[VT4-Mod] XShowSigninUI called (panes=%u flags=%08x)", cPanes, dwFlags);
     return 0;
 }
+uint32_t __stdcall xlive_5261(uint32_t idx, uint64_t *pXuid) { // XUserGetXUID
+    if (idx != 0) return 0x80070490;
+    if (pXuid) *pXuid = 0xE000000000000001ULL;
+    return 0;
+}
 uint32_t __stdcall xlive_5270(uint64_t qwAreas) { // XNotifyCreateListener (uint64_t = 8 bytes!)
     return 1; // Valid non-zero listener handle
 }
+uint32_t __stdcall xlive_5293(uint32_t a, uint32_t b) { return 0; }
 uint32_t __stdcall xlive_5297(void *pInit, uint32_t dwVer) { // XLiveInitializeEx
     log_msg("[VT4-Mod] XLiveInitializeEx called (ver=%u)", dwVer);
     return 0;
@@ -7634,10 +7996,25 @@ uint32_t __stdcall xlive_3(uint32_t af, uint32_t type, uint32_t proto) {
 uint32_t __stdcall xlive_6(uint32_t s, uint32_t cmd, u_long *argp) {
     return ioctlsocket((SOCKET)s, cmd, argp);
 }
+uint32_t __stdcall xlive_9(uint32_t s, struct sockaddr *name, int *namelen) {
+    return (uint32_t)getsockname((SOCKET)s, name, namelen);
+}
+uint32_t __stdcall xlive_10(uint32_t s, struct sockaddr *name, int *namelen) {
+    return (uint32_t)getpeername((SOCKET)s, name, namelen);
+}
 uint32_t __stdcall xlive_11(uint32_t s, const struct sockaddr *name, int namelen) {
     return bind((SOCKET)s, name, namelen);
 }
+uint32_t __stdcall xlive_13(uint32_t s, struct sockaddr *addr, int *addrlen) {
+    return (uint32_t)accept((SOCKET)s, addr, addrlen);
+}
+uint32_t __stdcall xlive_14(uint32_t s, const struct sockaddr *name, int namelen) {
+    return (uint32_t)connect((SOCKET)s, name, namelen);
+}
 uint32_t __stdcall xlive_57(uint32_t a, uint32_t b, uint32_t c) { return 0; } // XNetXnAddrToInAddr
+uint32_t __stdcall xlive_58(uint32_t a, uint32_t b, uint32_t c) { return 0; } // XNetServerToInAddr
+uint32_t __stdcall xlive_63(uint32_t a, uint32_t b, uint32_t c) { return 0; } // XNetInAddrToServer
+uint32_t __stdcall xlive_67(uint32_t a, uint32_t b, uint32_t c) { return 0; } // XNetDnsLookup
 uint32_t __stdcall xlive_71(uint32_t a, uint32_t b, uint32_t c) { return 0; } // XNetQosServiceLookup
 uint32_t __stdcall xlive_1083(void *pOverlapped, uint32_t *pResult, uint32_t bWait) { // XGetOverlappedResult
     DWORD err = 0;
@@ -7652,8 +8029,37 @@ uint32_t __stdcall xlive_1083(void *pOverlapped, uint32_t *pResult, uint32_t bWa
     if (pResult) *pResult = 0;
     return err;
 }
+uint32_t __stdcall xlive_5018(void *pBuf, uint32_t off, uint8_t *pVal) { // XLivePBufferGetByte
+    if (!pVal) return 0x80070057;
+    const XLivePBufferHdr *hdr = xlive_pbuf_hdr_mut(pBuf, off, 1);
+    *pVal = hdr ? *((const uint8_t *)pBuf + off) : 0;
+    return hdr ? 0 : 0x80070057;
+}
+uint32_t __stdcall xlive_5019(void *pBuf, uint32_t off, uint8_t val) { // XLivePBufferSetByte
+    const XLivePBufferHdr *hdr = xlive_pbuf_hdr_mut(pBuf, off, 1);
+    if (!hdr) return 0x80070057;
+    *((uint8_t *)pBuf + off) = val;
+    return 0;
+}
+uint32_t __stdcall xlive_5020(void *pBuf, uint32_t off, uint32_t *pVal) { // XLivePBufferGetDWORD
+    if (!pVal) return 0x80070057;
+    const XLivePBufferHdr *hdr = xlive_pbuf_hdr_mut(pBuf, off, sizeof(uint32_t));
+    if (hdr) {
+        memcpy(pVal, (const uint8_t *)pBuf + off, sizeof(uint32_t));
+        return 0;
+    }
+    *pVal = 0;
+    return 0x80070057;
+}
+uint32_t __stdcall xlive_5021(void *pBuf, uint32_t off, uint32_t val) { // XLivePBufferSetDWORD
+    const XLivePBufferHdr *hdr = xlive_pbuf_hdr_mut(pBuf, off, sizeof(uint32_t));
+    if (!hdr) return 0x80070057;
+    memcpy((uint8_t *)pBuf + off, &val, sizeof(uint32_t));
+    return 0;
+}
 uint32_t __stdcall xlive_5214(uint32_t a, uint32_t b, uint32_t c) { return 0; } // XShowPlayerReviewUI
 uint32_t __stdcall xlive_5252(uint32_t a, uint32_t b, uint32_t c) { return 0; } // XShowGamerCardUI
+uint32_t __stdcall xlive_5258(uint32_t a, uint32_t xlo, uint32_t xhi) { return 0; } // XShowFriendRequestUI(idx, xuid)
 uint32_t __stdcall xlive_5263(uint32_t idx, char *szName, uint32_t cchName) { // XUserGetName
     if (idx != 0) return 1;
     if (szName && cchName > 0) {
@@ -7686,11 +8092,18 @@ uint32_t __stdcall xlive_5278(uint32_t a, uint32_t b, void *pOverlapped) { // XU
     }
     return 0;
 }
+uint32_t __stdcall xlive_5279(uint32_t a, uint32_t b, uint32_t c) { return 0; } // XUserGetContext
 uint32_t __stdcall xlive_5318(uint32_t a, uint32_t b, uint32_t c) { return 0; } // XSessionStart
 
 // ============================================================================
 // 4 arguments (ret 16)
 // ============================================================================
+uint32_t __stdcall xlive_18(uint32_t s, char *buf, int len, int flags) { // XSocketRecv
+    return (uint32_t)recv((SOCKET)s, buf, len, flags);
+}
+uint32_t __stdcall xlive_22(uint32_t s, const char *buf, int len, int flags) { // XSocketSend
+    return (uint32_t)send((SOCKET)s, buf, len, flags);
+}
 uint32_t __stdcall xlive_651(uint32_t hNotify, uint32_t dwFilter, uint32_t *pdwId, uint32_t *pParam) { // XNotifyGetNext
     if (!g_signin_notified && pdwId && pParam) {
         g_signin_notified = 1;
@@ -7701,6 +8114,8 @@ uint32_t __stdcall xlive_651(uint32_t hNotify, uint32_t dwFilter, uint32_t *pdwI
     }
     return 0;
 }
+uint32_t __stdcall xlive_5257(uint32_t a, uint32_t b, uint32_t c, uint32_t d) { return 0; } // XShowGameInviteUI
+uint32_t __stdcall xlive_5274(uint32_t a, uint32_t b, uint32_t c, uint32_t d) { return 0; } // XUserGetProperty
 uint32_t __stdcall xlive_5276(uint32_t a, uint32_t b, uint32_t c, uint32_t d) { return 0; } // XUserWriteProperty
 uint32_t __stdcall xlive_5314(uint32_t a, uint32_t b, uint32_t c, uint32_t *pRes) {
     if (pRes) *pRes = 0;
@@ -7708,11 +8123,24 @@ uint32_t __stdcall xlive_5314(uint32_t a, uint32_t b, uint32_t c, uint32_t *pRes
 }
 uint32_t __stdcall xlive_5323(uint32_t a, uint32_t b, uint32_t c, uint32_t d) { return 0; }
 uint32_t __stdcall xlive_5325(uint32_t a, uint32_t b, uint32_t c, uint32_t d) { return 0; }
+uint32_t __stdcall xlive_5331(uint32_t a, uint32_t b, uint32_t c, uint32_t d) { // XSessionMigrateHost
+    if (d) complete_overlapped((void *)(uintptr_t)d, 0x800704C6);
+    return 0x800704C6;
+}
 uint32_t __stdcall xlive_5336(uint32_t a, uint32_t b, uint32_t c, uint32_t d) { return 0; }
 
 // ============================================================================
 // 5 arguments (ret 20)
 // ============================================================================
+uint32_t __stdcall xlive_7(uint32_t s, int level, int optname, char *optval, int *optlen) {
+    return (uint32_t)getsockopt((SOCKET)s, level, optname, optval, optlen);
+}
+uint32_t __stdcall xlive_8(uint32_t s, int level, int optname, const char *optval, int optlen) {
+    return (uint32_t)setsockopt((SOCKET)s, level, optname, optval, optlen);
+}
+uint32_t __stdcall xlive_15(int nfds, fd_set *readfds, fd_set *writefds, fd_set *exceptfds, const struct timeval *timeout) {
+    return (uint32_t)select(nfds, readfds, writefds, exceptfds, (struct timeval *)timeout);
+}
 uint32_t __stdcall xlive_69(uint32_t a, uint32_t b, uint32_t c, uint32_t d, uint32_t e) { return 0; }
 uint32_t __stdcall xlive_5034(const void *pIn, uint32_t dwIn, void *pOut, uint32_t *pdwOut, uint32_t h) { // XLiveProtectData
     if (pdwOut) {
@@ -7739,6 +8167,9 @@ uint32_t __stdcall xlive_5035(const void *pIn, uint32_t dwIn, void *pOut, uint32
     log_msg("[VT4-Mod] XLiveUnprotectData: loaded %u bytes (unencrypted)", dwIn);
     return 0;
 }
+uint32_t __stdcall xlive_5254(uint32_t idx, uint32_t entry, uint32_t offerLo, uint32_t offerHi, uint32_t cats) { // XShowMarketplaceUI
+    return 0;
+}
 uint32_t __stdcall xlive_5256(uint32_t hEnum, void *pvBuffer, uint32_t cbBuffer, uint32_t *pcItemsReturned, void *pOverlapped) { // XEnumerate
     static uint32_t enum_calls = 0;
     if (++enum_calls <= 5 || (enum_calls % 120) == 0) {
@@ -7754,10 +8185,19 @@ uint32_t __stdcall xlive_5256(uint32_t hEnum, void *pvBuffer, uint32_t cbBuffer,
     }
     return 0; // ERROR_SUCCESS
 }
+uint32_t __stdcall xlive_5264(uint32_t idx, void *px, uint32_t n, uint32_t *pf, void *pOver) { // XUserAreUsersFriends
+    if (pf) *pf = 0;
+    if (pOver) complete_overlapped(pOver, 0);
+    return 0;
+}
 uint32_t __stdcall xlive_5312(uint32_t a, uint32_t b, uint32_t c, uint32_t *pcb, uint32_t *ph) {
     log_msg("[VT4-Mod] xlive_5312(XFriendsCreateEnumerator) -> ERROR_NOT_CONNECTED");
     if (pcb) *pcb = 0;
     if (ph) *ph = 0;
+    return 0x800704C6;
+}
+uint32_t __stdcall xlive_5316(uint32_t a, uint32_t b, uint32_t c, uint32_t d, uint32_t e) { // XInviteSend
+    if (e) complete_overlapped((void *)(uintptr_t)e, 0x800704C6);
     return 0x800704C6;
 }
 uint32_t __stdcall xlive_5322(uint32_t a, uint32_t b, uint32_t c, uint32_t d, uint32_t e) {
@@ -7772,6 +8212,11 @@ uint32_t __stdcall xlive_5327(uint32_t a, uint32_t b, uint32_t c, uint32_t d, ui
     if (e) complete_overlapped((void *)(uintptr_t)e, 0x800704C6);
     return 0x800704C6;
 }
+uint32_t __stdcall xlive_5360(uint32_t a, uint32_t b, uint32_t c, uint32_t *pcb, uint32_t *ph) { // XLiveContentCreateEnumerator
+    if (pcb) *pcb = 0;
+    if (ph) *ph = 0;
+    return 0x800704C6;
+}
 
 // ============================================================================
 // 6 arguments (ret 24)
@@ -7782,6 +8227,7 @@ uint32_t __stdcall xlive_20(uint32_t s, char *buf, int len, int flags, struct so
 uint32_t __stdcall xlive_24(uint32_t s, const char *buf, int len, int flags, const struct sockaddr *to, int tolen) {
     return sendto((SOCKET)s, buf, len, flags, to, tolen);
 }
+uint32_t __stdcall xlive_5271(uint32_t a, uint32_t b, uint32_t c, uint32_t d, uint32_t e, uint32_t f) { return 0; } // XShowMarketplaceDownloadItemsUI
 uint32_t __stdcall xlive_5273(uint32_t a, uint32_t b, uint32_t c, uint32_t d, uint32_t e, uint32_t f) { return 0; }
 uint32_t __stdcall xlive_5317(uint32_t a, uint32_t b, uint32_t c, uint32_t d, uint32_t e, uint32_t f) {
     log_msg("[VT4-Mod] xlive_5317(XSessionWriteStats) -> ERROR_NOT_CONNECTED");
@@ -7813,6 +8259,10 @@ uint32_t __stdcall xlive_5333(uint32_t a, uint32_t b, uint32_t c, uint32_t d, ui
 // ============================================================================
 // 8 arguments (ret 32)
 // ============================================================================
+uint32_t __stdcall xlive_5259(uint32_t a, uint32_t b, uint32_t c, uint32_t d, uint32_t e, uint32_t f, uint32_t g, uint32_t h) { // XShowKeyboardUI
+    if (h) complete_overlapped((void *)(uintptr_t)h, 0);
+    return 0;
+}
 uint32_t __stdcall xlive_5281(uint32_t a, uint32_t b, uint32_t c, uint32_t d, uint32_t e, uint32_t *pcb, void *pRes, void *pOver) {
     if (pcb) *pcb = 0;
     if (pOver) complete_overlapped(pOver, 0);

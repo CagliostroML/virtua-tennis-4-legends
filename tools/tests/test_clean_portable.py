@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""External clean-directory portability test for VT4 Legends v1.0.1.
+"""External clean-directory portability test for VT4 Legends v1.0.2.
 
 Tests outside the git workspace under %LOCALAPPDATA%\\Temp\\VT4_CleanTest:
-  - Test A (Safe Core Mode): vanilla base + v1.0.1 PC_Core ZIP contents, NO save/,
+  - Test A (Safe Core Mode): vanilla base + latest PC Windows-x86 ZIP contents, NO save/,
     NO vt4_settings.ini, NO custom .sdo/.dds pack. Verifies portable path resolution,
     auto-creation of save\\Config.txt (UTF-16LE BOM), vt4_settings.ini defaults,
     VT4.exe PE signature guard, Safe Core Mode, MainMenu transition, DebugLog=0 PNG
@@ -26,7 +26,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 GAME_DIR = ROOT / "game"
-PC_ZIP = ROOT / "dist" / "release" / "VT4_Legends-v1.0.1-Windows-x86.zip"
+PC_ZIP = max(
+    (ROOT / "dist" / "release").glob("VT4_Legends-v*-Windows-x86.zip"),
+    key=lambda p: tuple(int(x) for x in p.name.split("-v")[1].split("-")[0].split(".")),
+)
 CLEAN_DIR = Path(os.environ.get("LOCALAPPDATA", r"C:\Temp")) / "Temp" / "VT4_CleanTest"
 
 VANILLA_RUNTIME_FILES = [
@@ -236,7 +239,7 @@ def run_test_b_full_84() -> None:
         "VT4.exe signature verified OK",
         "Auto-created default portable Config.txt",
         "Full Legends Roster Pack detected (84 players enabled)",
-        "Fase 2 + Page 3 + Page 4 Roster Expansion active: IDs 26..83 (84 players",
+        "Fase 2 + Page 3 + Page 4 Roster Expansion active: IDs 0..83 (84 players",
         "MainMenu state transition: 1 -> 2",
     ]
     for snip in expected_log_snippets:

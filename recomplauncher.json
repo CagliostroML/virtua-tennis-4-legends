@@ -98,7 +98,7 @@
         { "label": "4x MSAA", "set": { "Graphics/AntiAliasing": "4" } },
         { "label": "8x MSAA", "set": { "Graphics/AntiAliasing": "8" } }
       ],
-      "defaults": { "Graphics/AntiAliasing": "4" }
+      "defaults": { "Graphics/AntiAliasing": "0" }
     },
     {
       "id": "nextgenfx",

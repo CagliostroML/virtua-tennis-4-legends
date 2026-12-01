@@ -3,9 +3,32 @@ import sys
 import struct
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-BIN0 = os.path.join(REPO_ROOT, "game", "resource.bin")
-BIN1 = os.path.join(REPO_ROOT, "game", "resource.1.bin")
+
+
+def resolve_game_dir() -> str:
+    env_dir = os.environ.get("VT4_GAME_DIR", "").strip()
+    if env_dir:
+        return os.path.abspath(env_dir)
+    repo_game = os.path.join(REPO_ROOT, "game")
+    if os.path.isfile(os.path.join(repo_game, "resource.bin")):
+        return repo_game
+    if os.path.isfile(os.path.join(REPO_ROOT, "resource.bin")):
+        return REPO_ROOT
+    return repo_game
+
+
+GAME_DIR = resolve_game_dir()
+BIN0 = os.path.join(GAME_DIR, "resource.bin")
+BIN1 = os.path.join(GAME_DIR, "resource.1.bin")
 OUT_DIR = os.path.join(REPO_ROOT, "extracted")
+
+
+def set_game_dir(path: str) -> str:
+    global GAME_DIR, BIN0, BIN1
+    GAME_DIR = os.path.abspath(path)
+    BIN0 = os.path.join(GAME_DIR, "resource.bin")
+    BIN1 = os.path.join(GAME_DIR, "resource.1.bin")
+    return GAME_DIR
 
 def lzss_decompress(comp_bytes):
     uncomp_size, comp_size = struct.unpack(">II", comp_bytes[:8])
@@ -32,9 +55,10 @@ def lzss_decompress(comp_bytes):
                 dp += 1
     return bytes(out)
 
-def load_directory():
-    size1 = os.path.getsize(BIN1)
-    with open(BIN1, "rb") as f1:
+def load_directory(bin1_path=None):
+    target_bin1 = bin1_path or BIN1
+    size1 = os.path.getsize(target_bin1)
+    with open(target_bin1, "rb") as f1:
         f1.seek(size1 - 4)
         dir_pos = struct.unpack(">I", f1.read(4))[0]
         dir_len = (size1 - 4) - dir_pos

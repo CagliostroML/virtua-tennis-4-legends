@@ -23,14 +23,15 @@ from PIL import Image, ImageDraw, ImageEnhance, ImageFilter
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(REPO_ROOT, "tools"))
 
-from vt4_archive import BIN0, BIN1, load_directory, read_entry, lzss_decompress
+import vt4_archive
+from vt4_archive import load_directory, read_entry, lzss_decompress
 from compress_sega_lzss import lzss_compress_literal
 from dxt_codec import encode_dds, encode_dxt1_payload, encode_dxt5_payload
 
-PHOTO_L_DIR = os.path.join(REPO_ROOT, "game", "archive", "HIGH", "Frontend", "VR", "photo_L")
-PHOTO_S_DIR = os.path.join(REPO_ROOT, "game", "archive", "HIGH", "Frontend", "VR", "photo_S")
-PHOTO_EYE_DIR = os.path.join(REPO_ROOT, "game", "archive", "HIGH", "Frontend", "VR", "photo_eye")
-MODEL_DIR = os.path.join(REPO_ROOT, "game", "archive", "HIGH", "Player", "Model")
+PHOTO_L_DIR = os.path.join(vt4_archive.GAME_DIR, "archive", "HIGH", "Frontend", "VR", "photo_L")
+PHOTO_S_DIR = os.path.join(vt4_archive.GAME_DIR, "archive", "HIGH", "Frontend", "VR", "photo_S")
+PHOTO_EYE_DIR = os.path.join(vt4_archive.GAME_DIR, "archive", "HIGH", "Frontend", "VR", "photo_eye")
+MODEL_DIR = os.path.join(vt4_archive.GAME_DIR, "archive", "HIGH", "Player", "Model")
 SCRATCH_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scratch")
 
 
@@ -549,8 +550,8 @@ def main():
     os.makedirs(SCRATCH_DIR, exist_ok=True)
     only_portraits = "--portraits" in sys.argv
     fix_wawrinka_portrait()
-    entries = load_directory()
-    with open(BIN0, "rb") as f0, open(BIN1, "rb") as f1:
+    entries = load_directory(vt4_archive.BIN1)
+    with open(vt4_archive.BIN0, "rb") as f0, open(vt4_archive.BIN1, "rb") as f1:
         cache = {}
         build_portraits_and_eyestrips(entries, f0, f1, cache)
         if not only_portraits:

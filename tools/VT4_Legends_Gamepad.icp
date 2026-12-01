@@ -1,0 +1,126 @@
+{
+  "id": 104,
+  "name": "VT4 Legends Gamepad",
+  "cursorSpeed": 1.0,
+  "elements": [
+    {
+      "type": "D_PAD",
+      "shape": "CIRCLE",
+      "bindings": [
+        "GAMEPAD_DPAD_UP",
+        "GAMEPAD_DPAD_RIGHT",
+        "GAMEPAD_DPAD_DOWN",
+        "GAMEPAD_DPAD_LEFT"
+      ],
+      "scale": 1.25,
+      "x": 0.14,
+      "y": 0.72,
+      "toggleSwitch": false
+    },
+    {
+      "type": "BUTTON",
+      "shape": "CIRCLE",
+      "bindings": [
+        "GAMEPAD_BUTTON_A",
+        "NONE",
+        "NONE",
+        "NONE"
+      ],
+      "scale": 1.05,
+      "x": 0.84,
+      "y": 0.80,
+      "toggleSwitch": false,
+      "text": "A"
+    },
+    {
+      "type": "BUTTON",
+      "shape": "CIRCLE",
+      "bindings": [
+        "GAMEPAD_BUTTON_B",
+        "NONE",
+        "NONE",
+        "NONE"
+      ],
+      "scale": 1.05,
+      "x": 0.92,
+      "y": 0.66,
+      "toggleSwitch": false,
+      "text": "B"
+    },
+    {
+      "type": "BUTTON",
+      "shape": "CIRCLE",
+      "bindings": [
+        "GAMEPAD_BUTTON_X",
+        "NONE",
+        "NONE",
+        "NONE"
+      ],
+      "scale": 1.05,
+      "x": 0.76,
+      "y": 0.66,
+      "toggleSwitch": false,
+      "text": "X"
+    },
+    {
+      "type": "BUTTON",
+      "shape": "CIRCLE",
+      "bindings": [
+        "GAMEPAD_BUTTON_Y",
+        "NONE",
+        "NONE",
+        "NONE"
+      ],
+      "scale": 1.05,
+      "x": 0.84,
+      "y": 0.52,
+      "toggleSwitch": false,
+      "text": "Y"
+    },
+    {
+      "type": "BUTTON",
+      "shape": "ROUND_RECT",
+      "bindings": [
+        "GAMEPAD_BUTTON_L1",
+        "NONE",
+        "NONE",
+        "NONE"
+      ],
+      "scale": 0.85,
+      "x": 0.10,
+      "y": 0.14,
+      "toggleSwitch": false,
+      "text": "L1"
+    },
+    {
+      "type": "BUTTON",
+      "shape": "ROUND_RECT",
+      "bindings": [
+        "GAMEPAD_BUTTON_R1",
+        "NONE",
+        "NONE",
+        "NONE"
+      ],
+      "scale": 0.85,
+      "x": 0.90,
+      "y": 0.14,
+      "toggleSwitch": false,
+      "text": "R1"
+    },
+    {
+      "type": "BUTTON",
+      "shape": "ROUND_RECT",
+      "bindings": [
+        "GAMEPAD_BUTTON_START",
+        "NONE",
+        "NONE",
+        "NONE"
+      ],
+      "scale": 0.85,
+      "x": 0.50,
+      "y": 0.10,
+      "toggleSwitch": false,
+      "text": "PAUSE"
+    }
+  ]
+}

@@ -2,7 +2,7 @@
 """
 Unified 3D SDO Model Builder for Virtua Tennis 4: Legends & Next-Gen Edition.
 
-Rebuilds ALL 57 custom .sdo + _culling.zml + _deformable.zml models (IDs 26..81 + 29_91/29_06)
+Rebuilds ALL 59 custom .sdo + _culling.zml + _deformable.zml models (IDs 26..83 + 29_91/29_06)
 with:
   1. Optimal SEGA base .sdo skeleton/mesh/hair/headband/cap per player.
   2. Calibrated 3D bone physique scaling (height, shoulders, chest, arms, thighs, calves).
@@ -11,6 +11,7 @@ with:
      assets/face_uv_workspace/<folder>/00_sega_base_uv.png, and automatically injects
      edited_face_uv.png if present.
 """
+import argparse
 import io
 import json
 import os
@@ -23,13 +24,14 @@ from PIL import Image, ImageFilter
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(REPO_ROOT, "tools"))
 
-from vt4_archive import BIN0, BIN1, load_directory, read_entry, lzss_decompress
+import vt4_archive
+from vt4_archive import load_directory, read_entry, lzss_decompress
 from compress_sega_lzss import lzss_compress_literal
 from make_madrid_blue_clay import recolor_dds_blocks
 from update_custom_assets import parse_sdo_dds_slots, extract_slot_image, replace_sdo_tex
 from uv_face_projector import scale_sdo_bones
 
-MODEL_OUT_DIR = os.path.join(REPO_ROOT, "game", "archive", "HIGH", "Player", "Model")
+MODEL_OUT_DIR = os.path.join(vt4_archive.GAME_DIR, "archive", "HIGH", "Player", "Model")
 FACE_WS_DIR = os.path.join(REPO_ROOT, "assets", "face_uv_workspace")
 
 
@@ -623,23 +625,30 @@ def _find_face_slot(slots):
     return None
 
 
-def main():
-    os.makedirs(MODEL_OUT_DIR, exist_ok=True)
-    os.makedirs(FACE_WS_DIR, exist_ok=True)
+def main(game_dir: str | None = None, skip_workspace: bool | None = None):
+    if game_dir:
+        vt4_archive.set_game_dir(game_dir)
+    target_game_dir = vt4_archive.GAME_DIR
+    model_out_dir = os.path.join(target_game_dir, "archive", "HIGH", "Player", "Model")
+    if skip_workspace is None:
+        skip_workspace = os.environ.get("VT4_SKIP_FACE_WS", "").strip() in ("1", "true", "yes")
 
-    # Seed Sabalenka's already-tested UV prototype into 35_SAB/edited_face_uv.png if not yet present
-    sab_proto = os.path.join(REPO_ROOT, "scratch", "sab_face_uv_test.png")
-    sab_ws_edit = os.path.join(FACE_WS_DIR, "35_SAB", "edited_face_uv.png")
-    if os.path.exists(sab_proto) and not os.path.exists(sab_ws_edit):
-        os.makedirs(os.path.dirname(sab_ws_edit), exist_ok=True)
-        Image.open(sab_proto).convert("RGBA").save(sab_ws_edit)
+    os.makedirs(model_out_dir, exist_ok=True)
+    if not skip_workspace:
+        os.makedirs(FACE_WS_DIR, exist_ok=True)
+        # Seed Sabalenka's already-tested UV prototype into 35_SAB/edited_face_uv.png if not yet present
+        sab_proto = os.path.join(REPO_ROOT, "scratch", "sab_face_uv_test.png")
+        sab_ws_edit = os.path.join(FACE_WS_DIR, "35_SAB", "edited_face_uv.png")
+        if os.path.exists(sab_proto) and not os.path.exists(sab_ws_edit):
+            os.makedirs(os.path.dirname(sab_ws_edit), exist_ok=True)
+            Image.open(sab_proto).convert("RGBA").save(sab_ws_edit)
 
-    entries = load_directory()
+    entries = load_directory(vt4_archive.BIN1)
     cache = {}
     raw_cache = {}
     manifest = {}
 
-    with open(BIN0, "rb") as f0, open(BIN1, "rb") as f1:
+    with open(vt4_archive.BIN0, "rb") as f0, open(vt4_archive.BIN1, "rb") as f1:
         for spec in PLAYERS_3D:
             base = spec["base"]
             out_stem = spec["out"]
@@ -653,13 +662,13 @@ def main():
             dec = bytearray(raw_cache[base])
             slots = {s["name"]: s for s in parse_sdo_dds_slots(dec)}
 
-            # Export exact 1024x1024 base SEGA face UV for the user's face workspace
             ws_dir = os.path.join(FACE_WS_DIR, spec["folder"])
-            os.makedirs(ws_dir, exist_ok=True)
             face_slot = _find_face_slot(slots)
-            if face_slot:
-                base_face_im = extract_slot_image(dec, face_slot)
-                base_face_im.save(os.path.join(ws_dir, "00_sega_base_uv.png"))
+            if not skip_workspace:
+                os.makedirs(ws_dir, exist_ok=True)
+                if face_slot:
+                    base_face_im = extract_slot_image(dec, face_slot)
+                    base_face_im.save(os.path.join(ws_dir, "00_sega_base_uv.png"))
 
             # Apply kit / hair / headband recolors first, then any special pixel/UV painters
             tweaks = 0
@@ -690,12 +699,11 @@ def main():
                 spec["special"](dec, slots)
                 tweaks += 1
 
-            # Inject edited_face_uv.png if user already generated one for this player
+            # Inject edited_face_uv.png if present in workspace
             custom_face_path = os.path.join(ws_dir, "edited_face_uv.png")
             has_custom_face = False
             if face_slot and os.path.exists(custom_face_path):
                 cf = Image.open(custom_face_path).convert("RGBA").resize((face_slot["w"], face_slot["h"]), Image.Resampling.LANCZOS)
-                # Preserve SEGA's exact original alpha channel on the face UV
                 orig_a = extract_slot_image(dec, face_slot).getchannel("A")
                 cf.putalpha(orig_a)
                 replace_sdo_tex(dec, face_slot, cf)
@@ -706,11 +714,11 @@ def main():
 
             # Compress and write .sdo + .zml
             comp = lzss_compress_literal(bytes(dec))
-            with open(os.path.join(MODEL_OUT_DIR, f"{out_stem}.sdo"), "wb") as f:
+            with open(os.path.join(model_out_dir, f"{out_stem}.sdo"), "wb") as f:
                 f.write(comp)
             for suffix in ("_culling.zml", "_deformable.zml"):
                 ez = next(x for x in entries if x["name"].lower() == f"high/player/model/{base_zml_prefix.lower()}{suffix}")
-                with open(os.path.join(MODEL_OUT_DIR, f"{zml_out_prefix}{suffix}"), "wb") as f:
+                with open(os.path.join(model_out_dir, f"{zml_out_prefix}{suffix}"), "wb") as f:
                     f.write(read_entry(entries, ez, f0, f1, cache))
 
             manifest[spec["folder"]] = {
@@ -724,10 +732,15 @@ def main():
             }
             print(f"[{spec['folder']:9s}] {out_stem}.sdo <- {base} | bones={scaled}/14 | tex={tweaks} | face={'CUSTOM' if has_custom_face else 'base'}")
 
-    with open(os.path.join(FACE_WS_DIR, "manifest.json"), "w", encoding="utf-8") as f:
-        json.dump(manifest, f, indent=2, ensure_ascii=False)
-    print(f"\nBuilt all {len(PLAYERS_3D)} SDO models and exported UV workspace manifest!")
+    if not skip_workspace:
+        with open(os.path.join(FACE_WS_DIR, "manifest.json"), "w", encoding="utf-8") as f:
+            json.dump(manifest, f, indent=2, ensure_ascii=False)
+    print(f"\nBuilt all {len(PLAYERS_3D)} SDO models in {model_out_dir}!")
 
 
 if __name__ == "__main__":
-    main()
+    ap = argparse.ArgumentParser(description="Build 59 custom 3D player SDO models.")
+    ap.add_argument("--game-dir", default=None, help="Path to VT4 folder containing resource.bin")
+    ap.add_argument("--no-workspace", action="store_true", help="Skip exporting assets/face_uv_workspace")
+    args = ap.parse_args()
+    main(game_dir=args.game_dir, skip_workspace=True if args.no_workspace else None)

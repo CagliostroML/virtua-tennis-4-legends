@@ -1,5 +1,5 @@
 import os
-﻿from PIL import Image
+from PIL import Image
 p = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scratch")
 im = Image.open(p)
 w, h = im.size

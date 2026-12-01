@@ -42,6 +42,8 @@ __pycache__/
 *.jpeg
 !docs/screenshots/*.png
 !docs/screenshots/*.jpg
+!assets/portraits_pack/
+!assets/portraits_pack/*.png
 
 # OS metadata
 .DS_Store
@@ -63,12 +65,17 @@ assets/voices_workspace/
 *.dds
 *.sdo
 *.zml
+*.sto
 *.wav
 *.mp3
 *.ogg
 *.psd
 *.webp
 *.apz
+
+# Local virtual environments & agent tooling
+.agents/
+.vt4_venv/
 
 # Local agent/MCP config, internal scratch guides & raw extracted textures
 .agents/plugins/rea-local/mcp_config.json

@@ -1,0 +1,16 @@
+* text=auto
+*.txt text eol=lf
+*.sh text eol=lf
+*.sto binary
+*.bin binary
+*.sdo binary
+*.dds binary
+*.zml binary
+*.wav binary
+*.png binary
+*.ico binary
+*.afb binary
+*.afp binary
+*.afr binary
+*.dll binary
+*.exe binary

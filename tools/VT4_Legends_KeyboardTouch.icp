@@ -1,0 +1,126 @@
+{
+  "id": 105,
+  "name": "VT4 Legends Touch (Keyboard Fallback)",
+  "cursorSpeed": 1.0,
+  "elements": [
+    {
+      "type": "D_PAD",
+      "shape": "CIRCLE",
+      "bindings": [
+        "KEY_UP",
+        "KEY_RIGHT",
+        "KEY_DOWN",
+        "KEY_LEFT"
+      ],
+      "scale": 1.25,
+      "x": 0.14,
+      "y": 0.72,
+      "toggleSwitch": false
+    },
+    {
+      "type": "BUTTON",
+      "shape": "CIRCLE",
+      "bindings": [
+        "KEY_Z",
+        "NONE",
+        "NONE",
+        "NONE"
+      ],
+      "scale": 1.05,
+      "x": 0.84,
+      "y": 0.80,
+      "toggleSwitch": false,
+      "text": "A"
+    },
+    {
+      "type": "BUTTON",
+      "shape": "CIRCLE",
+      "bindings": [
+        "KEY_X",
+        "NONE",
+        "NONE",
+        "NONE"
+      ],
+      "scale": 1.05,
+      "x": 0.92,
+      "y": 0.66,
+      "toggleSwitch": false,
+      "text": "B"
+    },
+    {
+      "type": "BUTTON",
+      "shape": "CIRCLE",
+      "bindings": [
+        "KEY_C",
+        "NONE",
+        "NONE",
+        "NONE"
+      ],
+      "scale": 1.05,
+      "x": 0.76,
+      "y": 0.66,
+      "toggleSwitch": false,
+      "text": "X"
+    },
+    {
+      "type": "BUTTON",
+      "shape": "CIRCLE",
+      "bindings": [
+        "KEY_V",
+        "NONE",
+        "NONE",
+        "NONE"
+      ],
+      "scale": 1.05,
+      "x": 0.84,
+      "y": 0.52,
+      "toggleSwitch": false,
+      "text": "Y"
+    },
+    {
+      "type": "BUTTON",
+      "shape": "ROUND_RECT",
+      "bindings": [
+        "KEY_RETURN",
+        "NONE",
+        "NONE",
+        "NONE"
+      ],
+      "scale": 0.85,
+      "x": 0.10,
+      "y": 0.14,
+      "toggleSwitch": false,
+      "text": "OK"
+    },
+    {
+      "type": "BUTTON",
+      "shape": "ROUND_RECT",
+      "bindings": [
+        "KEY_B",
+        "NONE",
+        "NONE",
+        "NONE"
+      ],
+      "scale": 0.85,
+      "x": 0.90,
+      "y": 0.14,
+      "toggleSwitch": false,
+      "text": "CAM"
+    },
+    {
+      "type": "BUTTON",
+      "shape": "ROUND_RECT",
+      "bindings": [
+        "KEY_SPACE",
+        "NONE",
+        "NONE",
+        "NONE"
+      ],
+      "scale": 0.85,
+      "x": 0.50,
+      "y": 0.10,
+      "toggleSwitch": false,
+      "text": "PAUSE"
+    }
+  ]
+}

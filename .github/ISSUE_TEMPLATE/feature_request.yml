@@ -1,0 +1,17 @@
+name: Feature Request
+description: Suggest an improvement, roster addition, physics tweak, or platform enhancement
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: Describe the feature or improvement you would like to see.
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Platform / Context
+      description: Mention whether this applies to PC, Steam Deck, Android/Winlator, Netplay, etc.

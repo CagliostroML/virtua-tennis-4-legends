@@ -1,0 +1,51 @@
+name: Bug Report
+description: Report a crash, missing texture, installer error, or controller issue
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting an issue! Run `INSTALL_84_PLAYERS.bat --diagnose` (or `py -u tools/install_full_84.py --diagnose`) inside your VT4 folder and attach `xlive_mod.log` so we can diagnose it quickly.
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options:
+        - Windows 10 / 11
+        - Linux (Desktop Wine / Proton)
+        - Steam Deck (SteamOS)
+        - Android (Winlator Official / CMod / Frost)
+        - Android (GameHub / Mobox)
+        - RecompLauncher
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Roster Mode & Version
+      options:
+        - v1.0.2 - Full 84 Players (via INSTALL_84_PLAYERS.bat / install_full_84.sh)
+        - v1.0.2 - Safe Core Mode (26+2, xlive.dll only)
+        - Built from git repo
+        - Older release (v1.0 / v1.0.1)
+    validations:
+      required: true
+  - type: input
+    id: gpu
+    attributes:
+      label: GPU & Graphics Wrapper
+      placeholder: "e.g. RTX 3060 / Steam Deck APU / Snapdragon 8 Gen 2 (Turnip + DXVK)"
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Clear steps to reproduce the issue.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Diagnostics (`xlive_mod.log`, `--diagnose`, `vt4_settings.ini`)
+      description: Paste your `xlive_mod.log` (first ~60 lines + any ERROR/EXCEPTION lines) and `--diagnose` output.
+      render: text

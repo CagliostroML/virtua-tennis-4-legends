@@ -1,0 +1,79 @@
+name: Build & Repository Hygiene CI
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  build-and-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Zig 0.13.0
+        uses: goto-bus-stop/setup-zig@v2
+        with:
+          version: 0.13.0
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Python dependencies
+        run: python -m pip install --no-cache-dir -r tools/requirements.txt
+
+      - name: Compile xlive.dll (x86 Win32, strict warnings)
+        run: |
+          mkdir -p ci_out
+          zig cc -target x86-windows-gnu -shared -O2 \
+            -Wall -Wextra -Wno-unused-parameter -Wno-unused-function -Werror \
+            src/xlive/xlive.c src/xlive/xlive.def \
+            -o ci_out/xlive.dll -lws2_32 -lgdi32 -luser32 -lkernel32
+
+      - name: Compile PLAY_VT4_LEGENDS.exe launcher (x86 zero-CRT)
+        run: |
+          zig cc -target x86-windows-gnu -Os -fno-stack-protector -mno-stack-arg-probe \
+            -Wall -Wextra -Wno-unused-parameter -Werror \
+            -c src/launcher/play_vt4_legends.c -o ci_out/play_vt4_legends.obj
+          zig cc -target x86-windows-gnu -nostdlib \
+            -Wl,--subsystem,windows -Wl,-e,WinMainCRTStartup \
+            ci_out/play_vt4_legends.obj -o ci_out/PLAY_VT4_LEGENDS.exe \
+            -lkernel32 -luser32
+          rm -f ci_out/play_vt4_legends.obj
+
+      - name: Syntax-check Python tools and validate JSON / ICP / Legal Hygiene
+        run: |
+          python - <<'PY'
+          import json, os, py_compile, subprocess
+          from pathlib import Path
+
+          for p in sorted(Path("tools").glob("*.py")) + sorted(Path("tools/tests").glob("*.py")):
+              py_compile.compile(str(p), doraise=True)
+
+          for jp in ("recomplauncher.json", "tools/roster_verified_57.json",
+                     "tools/VT4_Legends_Gamepad.icp", "tools/VT4_Legends_KeyboardTouch.icp"):
+              json.loads(Path(jp).read_text(encoding="utf-8"))
+
+          for shp in ("tools/launch_linux.sh", "tools/install_full_84.sh"):
+              assert b"\r" not in Path(shp).read_bytes(), f"CRLF found in {shp}"
+
+          tracked = subprocess.check_output(["git", "ls-files"], text=True).splitlines()
+          forbidden_ext = {".sdo", ".dds", ".zml", ".apz", ".bin", ".exe", ".dll", ".sto", ".iso"}
+          for f in tracked:
+              ext = Path(f).suffix.lower()
+              assert ext not in forbidden_ext, f"Forbidden binary extension tracked in Git: {f}"
+              assert not f.startswith(".agents/"), f"Internal .agents path tracked: {f}"
+          print(f"[CI PASS] Compiled xlive.dll + PLAY_VT4_LEGENDS.exe and audited {len(tracked)} tracked files.")
+          PY
+
+      - name: Upload compiled binaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: vt4-legends-ci-win32
+          path: |
+            ci_out/xlive.dll
+            ci_out/PLAY_VT4_LEGENDS.exe

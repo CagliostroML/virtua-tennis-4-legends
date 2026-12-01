@@ -21,6 +21,7 @@ game/archive/HIGH/Stage/ (leaving resource*.bin untouched and 100% reversible):
      - Replaces "US SUPER TENNIS" & "SPT WORLD CHAMPIONSHIPS" on court and walls with modern
        US OPEN branding + Chase, Emirates, Rolex, IBM, Ralph Lauren, Amex, Wilson
 """
+import argparse
 import math
 import os
 import re
@@ -32,7 +33,8 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(REPO_ROOT, "tools"))
 
-from vt4_archive import BIN0, BIN1, load_directory, read_entry, lzss_decompress
+import vt4_archive
+from vt4_archive import load_directory, read_entry, lzss_decompress
 from compress_sega_lzss import lzss_compress_literal
 from update_custom_assets import parse_sdo_dds_slots, extract_slot_image
 
@@ -190,14 +192,25 @@ def encode_rgba_mips_to_sdo(dec_ba: bytearray, slot: dict, img: Image.Image) -> 
 # Typography & Vector Badge Helpers
 # ---------------------------------------------------------------------------
 def _font(names, size: int):
-    for n in names:
-        p = os.path.join("C:\\Windows\\Fonts", n)
-        if os.path.isfile(p):
-            try:
-                return ImageFont.truetype(p, size)
-            except Exception:
-                pass
-    return ImageFont.load_default()
+    font_dirs = [
+        "C:\\Windows\\Fonts",
+        "/usr/share/fonts/truetype/dejavu",
+        "/usr/share/fonts/truetype/liberation",
+        "/usr/share/fonts/TTF",
+    ]
+    linux_fallbacks = ["DejaVuSans-Bold.ttf", "LiberationSans-Bold.ttf", "DejaVuSerif-Bold.ttf"]
+    for n in list(names) + linux_fallbacks:
+        for fdir in font_dirs:
+            p = os.path.join(fdir, n)
+            if os.path.isfile(p):
+                try:
+                    return ImageFont.truetype(p, size)
+                except Exception:
+                    pass
+    try:
+        return ImageFont.load_default(size=size)
+    except TypeError:
+        return ImageFont.load_default()
 
 
 F_SANS_BOLD = lambda sz: _font(["arialbd.ttf", "segoeuib.ttf", "calibrib.ttf"], sz)
@@ -723,22 +736,28 @@ STAGE_JOBS = [
 ]
 
 
-def main():
-    entries = load_directory()
+def main(game_dir: str | None = None, skip_preview: bool | None = None):
+    if game_dir:
+        vt4_archive.set_game_dir(game_dir)
+    target_game_dir = vt4_archive.GAME_DIR
+    if skip_preview is None:
+        skip_preview = os.environ.get("VT4_SKIP_PREVIEWS", "").strip() in ("1", "true", "yes")
+
+    entries = load_directory(vt4_archive.BIN1)
     cache = {}
     all_previews = []
 
-    with open(BIN0, "rb") as f0, open(BIN1, "rb") as f1:
+    with open(vt4_archive.BIN0, "rb") as f0, open(vt4_archive.BIN1, "rb") as f1:
         for arc_path, builder_fn, collect_preview in STAGE_JOBS:
             e = next(x for x in entries if x["name"].lower() == arc_path.lower())
             raw_dec = bytearray(lzss_decompress(read_entry(entries, e, f0, f1, cache)))
             slots = {s["name"]: s for s in parse_sdo_dds_slots(raw_dec)}
             previews = builder_fn(raw_dec, slots)
-            if collect_preview:
+            if collect_preview and not skip_preview:
                 all_previews.extend(previews)
 
             comp_out = lzss_compress_literal(bytes(raw_dec))
-            out_path = os.path.join(REPO_ROOT, "game", "archive", arc_path.replace("/", os.sep))
+            out_path = os.path.join(target_game_dir, "archive", arc_path.replace("/", os.sep))
             os.makedirs(os.path.dirname(out_path), exist_ok=True)
             with open(out_path, "wb") as out_f:
                 out_f.write(comp_out)
@@ -746,33 +765,37 @@ def main():
             for c in entries:
                 if c["vol"] == -1 and c["parent_idx"] == e["idx"]:
                     child_bytes = read_entry(entries, c, f0, f1, cache)
-                    child_out = os.path.join(REPO_ROOT, "game", "archive", c["name"].replace("/", os.sep))
+                    child_out = os.path.join(target_game_dir, "archive", c["name"].replace("/", os.sep))
                     os.makedirs(os.path.dirname(child_out), exist_ok=True)
                     with open(child_out, "wb") as cf:
                         cf.write(child_bytes)
                     print(f"[OK-CHILD] {c['name']}: {len(child_bytes):,} B")
 
-    # Build combined visual audit sheet
-    audit_dir = os.path.join(REPO_ROOT, "scratch", "gs_audit")
-    os.makedirs(audit_dir, exist_ok=True)
-    cols = 3
-    rows = (len(all_previews) + cols - 1) // cols
-    tw, th = 380, 380
-    sheet = Image.new("RGB", (cols * tw, rows * (th + 32)), (22, 26, 34))
-    dr = ImageDraw.Draw(sheet)
-    fnt = F_SANS_BOLD(20)
-    for i, (label, img) in enumerate(all_previews):
-        x0 = (i % cols) * tw
-        y0 = (i // cols) * (th + 32)
-        thumb = img.copy()
-        thumb.thumbnail((tw - 12, th - 12), Image.Resampling.LANCZOS)
-        sheet.paste(thumb, (x0 + (tw - thumb.width) // 2, y0 + 28 + (th - thumb.height) // 2))
-        dr.text((x0 + 10, y0 + 4), label, font=fnt, fill=(255, 232, 130))
+    if not skip_preview and all_previews:
+        audit_dir = os.path.join(REPO_ROOT, "scratch", "gs_audit")
+        os.makedirs(audit_dir, exist_ok=True)
+        cols = 3
+        rows = (len(all_previews) + cols - 1) // cols
+        tw, th = 380, 380
+        sheet = Image.new("RGB", (cols * tw, rows * (th + 32)), (22, 26, 34))
+        dr = ImageDraw.Draw(sheet)
+        fnt = F_SANS_BOLD(20)
+        for i, (label, img) in enumerate(all_previews):
+            x0 = (i % cols) * tw
+            y0 = (i // cols) * (th + 32)
+            thumb = img.copy()
+            thumb.thumbnail((tw - 12, th - 12), Image.Resampling.LANCZOS)
+            sheet.paste(thumb, (x0 + (tw - thumb.width) // 2, y0 + 28 + (th - thumb.height) // 2))
+            dr.text((x0 + 10, y0 + 4), label, font=fnt, fill=(255, 232, 130))
 
-    prev_path = os.path.join(audit_dir, "GRAND_SLAMS_PREVIEW.png")
-    sheet.save(prev_path)
-    print(f"Saved audit sheet -> {prev_path}")
+        prev_path = os.path.join(audit_dir, "GRAND_SLAMS_PREVIEW.png")
+        sheet.save(prev_path)
+        print(f"Saved audit sheet -> {prev_path}")
 
 
 if __name__ == "__main__":
-    main()
+    ap = argparse.ArgumentParser(description="Build 4 official Grand Slam stage overrides.")
+    ap.add_argument("--game-dir", default=None, help="Path to VT4 folder containing resource.bin")
+    ap.add_argument("--no-preview", action="store_true", help="Skip generating scratch preview sheet")
+    args = ap.parse_args()
+    main(game_dir=args.game_dir, skip_preview=True if args.no_preview else None)

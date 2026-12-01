@@ -24,14 +24,19 @@ import zipfile
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.dirname(SCRIPT_DIR)
-GAME_DIR = os.path.join(REPO_ROOT, "game")
-DEFAULT_OUT = os.path.join(REPO_ROOT, "dist", "android", "VT4_Legends_Android")
 SYSWOW64_D3DX = r"C:\Windows\SysWOW64\d3dx9_43.dll"
 ZIG_EXE = os.path.join(REPO_ROOT, "tools", "zig", "zig.exe")
 LAUNCHER_SRC = os.path.join(REPO_ROOT, "src", "launcher", "play_vt4_legends.c")
 
 sys.path.insert(0, SCRIPT_DIR)
 import vt4_archive  # noqa: E402
+
+GAME_DIR = vt4_archive.resolve_game_dir()
+DEFAULT_OUT = os.path.join(REPO_ROOT, "dist", "android", "VT4_Legends_Android")
+ICP_PROFILES = (
+    "VT4_Legends_Gamepad.icp",
+    "VT4_Legends_KeyboardTouch.icp",
+)
 
 CORE_BASE_FILES = [
     "VT4.exe",
@@ -75,7 +80,7 @@ SKIP_ARCHIVE_NAMES = {".ds_store", "thumbs.db", "desktop.ini"}
 ANDROID_INI_CONTENT = """\
 [Graphics]
 ; Preset optimizado Android / Winlator / GameHub / Mobox (Vortek & Turnip + DXVK)
-; 0=Auto: detecta la pantalla del contenedor y escala hasta 540p en PerfProfile=2 (ahorra ~44% GPU vs 720p)
+; 0=Auto: iguala 1:1 la pantalla del contenedor/shortcut Winlator (pon el Shortcut a 960x544 o 1280x720)
 Width=0
 Height=0
 Windowed=0
@@ -204,17 +209,18 @@ lo ejecuta a 60 FPS gracias a Turnip + DXVK Async.
    - DLL Overrides (automaticos al usar PLAY_VT4_LEGENDS.exe / LAUNCH_ANDROID.bat):
        WINEDLLOVERRIDES=xlive,d3dx9_43=n,b
 
-4. CONTROLES EN PANTALLA EN WINLATOR / ANDROID
-   - OPCION PRINCIPAL — VIRTUAL GAMEPAD NATIVO DE WINLATOR (RECOMENDADO):
-     * Desliza desde el borde izquierdo (o pulsa Atras en Android) para abrir el
-       menu lateral de Winlator -> Input Controls -> selecciona Virtual Gamepad.
-     * Soporta multitactil real (mover con stick y pulsar A/B/X/Y a la vez).
+4. CONTROLES EN PANTALLA EN WINLATOR / ANDROID (PERFIL .ICP INCLUIDO)
+   - PERFIL INCLUIDO EN ESTA CARPETA (10 SEGUNDOS DE CONFIGURACION):
+     * Copia los archivos .icp (o importa directamente desde tu carpeta del juego)
+       en Winlator -> Menu lateral -> Input Controls -> Import Profile:
+       1) VT4_Legends_Gamepad.icp: cruceta D-Pad fija (nunca desaparece) + A/B/X/Y + L1/R1/PAUSE.
+       2) VT4_Legends_KeyboardTouch.icp: mismo esquema mapeado a teclado (Flechas + Z/X/C/V),
+          100% inmune a cualquier bug de XInput o Virtual Gamepad si alguna version de
+          Winlator no registra los golpes al resto!
+   - OPCION ALTERNATIVA — VIRTUAL GAMEPAD NATIVO DE WINLATOR:
+     * Menu lateral -> Input Controls -> Virtual Gamepad (o mando Bluetooth/USB-C).
      * Por defecto TouchXboxHUD=0 para dejar la pantalla limpia sin duplicar botones.
-     * La proteccion anti-click-derecho/doble-toque evita que toques accidentales
-       retrocedan en los menus.
-   - OPCION ALTERNATIVA — OVERLAY XBOX INTEGRADO (TouchXboxHUD=0|1|2, tecla [F6]):
-     * Si en alguna sesion prefieres probar nuestro overlay integrado, pulsa [F6]
-       en cualquier momento o cambialo en OPCIONES -> GRAFICOS HD Y LEGENDS.
+     * Pulsa [F6] o cambialo en OPCIONES -> GRAFICOS HD Y LEGENDS para probar el overlay integrado.
 
 5. ONLINE P2P CROSSPLAY (PC <-> ANDROID)
    - Entra en EN LINEA desde el menu principal:
@@ -338,13 +344,26 @@ def _write_winlator_icon_and_desktop(out_dir: str) -> list[tuple[str, int]]:
 
 
 def build_android_launcher(out_dir: str) -> tuple[str, int]:
-    """Compile src/launcher/play_vt4_legends.c into <out_dir>/PLAY_VT4_LEGENDS.exe."""
-    if not os.path.isfile(ZIG_EXE):
-        raise FileNotFoundError(f"Zig compiler missing: {ZIG_EXE}")
-    if not os.path.isfile(LAUNCHER_SRC):
-        raise FileNotFoundError(f"Launcher source missing: {LAUNCHER_SRC}")
-
+    """Compile src/launcher/play_vt4_legends.c into <out_dir>/PLAY_VT4_LEGENDS.exe,
+    or copy a prebuilt PLAY_VT4_LEGENDS.exe when running from an end-user release folder without Zig."""
     dst_exe = os.path.join(out_dir, "PLAY_VT4_LEGENDS.exe")
+    if not os.path.isfile(ZIG_EXE) or not os.path.isfile(LAUNCHER_SRC):
+        prebuilt_candidates = [
+            os.path.join(GAME_DIR, "PLAY_VT4_LEGENDS.exe"),
+            os.path.join(REPO_ROOT, "PLAY_VT4_LEGENDS.exe"),
+            os.path.join(SCRIPT_DIR, "PLAY_VT4_LEGENDS.exe"),
+            os.path.join(DEFAULT_OUT, "PLAY_VT4_LEGENDS.exe"),
+            dst_exe,
+        ]
+        for cand in prebuilt_candidates:
+            if os.path.isfile(cand):
+                if os.path.abspath(cand) != os.path.abspath(dst_exe):
+                    shutil.copy2(cand, dst_exe)
+                return dst_exe, os.path.getsize(dst_exe)
+        raise FileNotFoundError(
+            "PLAY_VT4_LEGENDS.exe prebuilt binary and Zig compiler are both missing. "
+            "Download VT4_Legends-Android-Launcher.zip and place PLAY_VT4_LEGENDS.exe in your VT4 folder first."
+        )
     obj_path = os.path.join(out_dir, "play_vt4_legends.obj")
     res_tmp_dir = os.path.join(out_dir, "_icon_res_tmp")
     res_path = _compile_launcher_icon_res(res_tmp_dir)
@@ -486,13 +505,19 @@ def export_bundle(out_dir: str, patch_only: bool, allow_missing_d3dx: bool) -> N
                 continue
             copy_file(full, os.path.join(dst_arch, rel))
 
-    # 4. Native Win32 1-tap launcher (PLAY_VT4_LEGENDS.exe with embedded crest icon) + shortcut assets
+    # 4. Native Win32 1-tap launcher (PLAY_VT4_LEGENDS.exe with embedded crest icon) + shortcut assets + Winlator .icp profiles
     launcher_path, launcher_bytes = build_android_launcher(out_dir)
     total_files += 1
     total_bytes += launcher_bytes
     for _extra_p, extra_sz in _write_winlator_icon_and_desktop(out_dir):
         total_files += 1
         total_bytes += extra_sz
+    for icp_name in ICP_PROFILES:
+        icp_src = os.path.join(SCRIPT_DIR, icp_name)
+        if not os.path.isfile(icp_src):
+            icp_src = os.path.join(GAME_DIR, icp_name)
+        if os.path.isfile(icp_src):
+            copy_file(icp_src, os.path.join(out_dir, icp_name))
 
     # 5. Portable empty save directory + Android config / launcher files
     save_dir = os.path.join(out_dir, "save")
@@ -521,13 +546,28 @@ def export_bundle(out_dir: str, patch_only: bool, allow_missing_d3dx: bool) -> N
 
 
 def main() -> None:
+    global GAME_DIR
     parser = argparse.ArgumentParser(description="Export clean VT4 Legends Android/Winlator bundle.")
+    parser.add_argument("--game-dir", default=None, help="Source VT4 PC folder containing VT4.exe and resource.bin")
     parser.add_argument("--output", default=DEFAULT_OUT, help="Destination directory for bundle")
     parser.add_argument("--patch-only", action="store_true", help="Skip VT4.exe and resource*.bin")
+    parser.add_argument("--all-in-one", action="store_true", help="Auto-run 84-player installer if custom models are missing before exporting")
     parser.add_argument("--verify-only", action="store_true", help="Only run archive case-sensitivity audit")
     parser.add_argument("--allow-missing-d3dx", action="store_true", help="Warn instead of failing if d3dx9_43.dll missing")
     parser.add_argument("--zip", action="store_true", help="Also build a single transferable ZIP next to output dir")
     args = parser.parse_args()
+
+    if args.game_dir:
+        GAME_DIR = vt4_archive.set_game_dir(args.game_dir)
+
+    if args.all_in_one:
+        alc_sdo = os.path.join(GAME_DIR, "archive", "HIGH", "Player", "Model", "P_M_ALC_NG.sdo")
+        if not os.path.isfile(alc_sdo):
+            installer = os.path.join(SCRIPT_DIR, "install_full_84.py")
+            print(f"[All-in-One] Custom 84-player pack missing in {GAME_DIR}; running install_full_84.py first...")
+            rc = subprocess.run([sys.executable, "-u", installer, "--game-dir", GAME_DIR, "--auto-pip"], check=False).returncode
+            if rc != 0:
+                sys.exit(rc)
 
     checked, mismatches = audit_archive_case_sensitivity()
     print(f"[Audit] Checked {checked} override files against VT4 archive index -> {len(mismatches)} case mismatches")

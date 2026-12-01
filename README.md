@@ -15,7 +15,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/Status-WIP%20(Work%20in%20Progress)-f9a825?style=flat-square" alt="Status WIP">
-  <img src="https://img.shields.io/badge/Release-v1.0.1-1e88e5?style=flat-square" alt="Release v1.0.1">
+  <img src="https://img.shields.io/badge/Release-v1.0.2-1e88e5?style=flat-square" alt="Release v1.0.2">
   <img src="https://img.shields.io/badge/Roster-84%20Players-2e7d32?style=flat-square" alt="Roster 84">
   <img src="https://img.shields.io/badge/3D%20Models-59%20SDO%20%2B%20UV%20Faces-8e24aa?style=flat-square" alt="59 SDO">
   <img src="https://img.shields.io/badge/Stages-4%20Grand%20Slams%20%2B%20Madrid-00897b?style=flat-square" alt="Grand Slams">
@@ -39,7 +39,7 @@
 > **Legal Notice:** This repository contains exclusively original mod source code (`src/`), asset generation tools (`tools/`), screenshots, and documentation. **It does not include or distribute any copyrighted SEGA files, executables, or proprietary assets** (`VT4.exe`, `vt4.dll`, `resource*.bin`, base models, or base textures). A legitimate PC copy of *Virtua Tennis 4* is required.
 
 > [!NOTE]
-> **Work In Progress (`WIP`) &amp; Safe Core Mode:** This project is an active **WIP** native Win32 reverse-engineered `xlive.dll` mod loader + asset pipeline (not a full static C decompilation yet). Because the GitHub release contains **zero SEGA assets and zero `.exe` files** (`VT4_Legends-v1.0.1-Windows-x86.zip`), dropping `xlive.dll` onto your legal PC copy boots cleanly in **Safe Core Mode** (`26` original players + unlocked bosses + 60 FPS frame pacer, NextGenFX, TV Scoreboards, ProPhysics, `4:3`/16:10 scaling, LAN Netplay, and Linux/Winlator fixes). Generating the full 84-player 3D `.sdo`/portrait pack and Grand Slams locally is done with the Python scripts in `tools/`.
+> **Work In Progress (`WIP`) &amp; 1-Click 84-Player Setup vs Safe Core Mode:** This project is an active **WIP** native Win32 reverse-engineered `xlive.dll` mod loader + local asset builder. Because our GitHub release ZIP contains **zero SEGA assets and zero `.exe` files** (`VT4_Legends-v1.0.2-Windows-x86.zip`), dropping `xlive.dll` alone onto your legal PC copy boots cleanly in **Safe Core Mode** (`26` original players + unlocked bosses + 60 FPS frame pacer, NextGenFX, TV Scoreboards, ProPhysics, `4:3`/16:10 scaling, LAN Netplay). To unlock all **84 players, 59 3D models, 4 Grand Slams &amp; Madrid Blue Clay**, just double-click **`INSTALL_84_PLAYERS.bat`** (Windows) or run **`./install_full_84.sh`** (Linux / Steam Deck) included right inside the ZIP!
 
 ---
 
@@ -48,7 +48,7 @@
 ### 🏆 84-Player Historical &amp; Next-Gen Roster (`IDs 0..83`)
 - **Native `CharaSelect` pagination** (`Q` / `E` or `LB` / `RB`) expanded from 26 to **84 playable athletes** organized across **4 era-based pages**, keeping all original SEGA characters intact.
 - **59 custom 3D `.sdo` models**: 3DMM sculpted heads, **custom 3D UV face identities** ([local_identity_uv.py](tools/local_identity_uv.py) / [studio_face_factory.py](tools/studio_face_factory.py)), 4x-supersampled HD eyes, volumetric 3D hair, and physical bone scaling.
-- **84/84 full-color 2D portraits** (`photo_L`, `photo_eye`, `photo_S`), **real in-match &amp; loading-screen names** (`hk_StoLookup` + `hk_Loading_SetPlayerPhoto`), individualized player stats ([player_stats.h](src/xlive/player_stats.h)), and an 84-ID voice table ([voice_packs.h](src/xlive/voice_packs.h)).
+- **85/85 full-color 2D portraits** (`photo_L`, `photo_eye`, `photo_S` + Agassi `'91` dual skin, built 100% offline from the **59 studio PNG cutouts** included in the release ZIP — see [CREDITS_PORTRAITS.md](CREDITS_PORTRAITS.md)), **exact localized countries & bios on loading screens** (`hk_StoLookup` `tbl[31]` + `CMN_LOAD_PL_HOME` fix), **22 decoupled official VT4 PlayStyles**, **scientifically calibrated Career Prime stats** for **all 84 IDs (`0..83`)** ([player_stats.h](src/xlive/player_stats.h), [PRIME_STATS_METHODOLOGY.md](docs/PRIME_STATS_METHODOLOGY.md)), and an 84-ID voice table ([voice_packs.h](src/xlive/voice_packs.h)).
 - **100% instant unlock (`EXTRA-1`)** for all legends, SEGA bosses (`King`, `Duke`, `T. Tenniel`, `V. Virnie`), stadiums, and SPT shop items out of the box.
 
 <details>
@@ -122,17 +122,19 @@
 
 > **Prerequisites**: A legitimate unpacked PC copy of *Virtua Tennis 4* (`VT4.exe` PC v1.0, `5,059,400` B, `vt4.dll`, `resource.bin`, `resource.1.bin`).
 
-### 🪟 Windows (PC)
-1. Download **`VT4_Legends-v1.0.1-Windows-x86.zip`** from Releases (contains **0 `.exe` files** + `SHA256SUMS.txt` so browsers won't flag it).
-2. Extract its contents directly next to `VT4.exe` (and optionally run the generators in `tools/` to populate `archive/HIGH/` with all 84 players & Grand Slams).
-3. Double-click **`VT4.exe`**: `xlive.dll` verifies the PE signature, auto-creates portable `save\Config.txt`, sets `Locale=auto` to match your Windows language, and boots in **16:9**, **16:10**, or **4:3 Arcade** (`F2` -> *GRÁFICOS HD Y LEGENDS*).
+### 🪟 Windows (PC — 1-Click 84 Players!)
+1. Download **`VT4_Legends-v1.0.2-Windows-x86.zip`** from Releases (**0 `.exe` files** + `SHA256SUMS.txt` so browsers won't flag it).
+2. Extract its contents directly next to `VT4.exe` (`5,059,400` B PC v1.0 unpacked).
+3. Double-click **`INSTALL_84_PLAYERS.bat`** *(uses Python 3.10+ + `Pillow`/`numpy` to build **100% offline** from your own `resource*.bin`: all **84 players, 59 3D `.sdo` models, 59 hand-cut studio portraits + 85 eye-strips (`photo_L`/`photo_S`/`photo_eye` incl. Agassi `'91`), 4 Grand Slams, Madrid Blue Clay, and EE-3 arcade rackets**, plus `[2]` `--diagnose` SHA-256 verification. Note: custom 3D UV face sculptures shown in showcase shots remain optional local workspace builds; skipping this step keeps **Safe Core Mode `26+2`**)*.
+4. Double-click **`VT4.exe`**: `xlive.dll` verifies the PE signature, auto-creates portable `save\Config.txt`, sets `Locale=auto` to match your Windows language, defaults `AntiAliasing=0` (preventing black-background MSAA bugs), and boots in **16:9**, **16:10**, or **4:3 Arcade** (`F2` -> *GRÁFICOS HD Y LEGENDS*).
 
 ### 🐧 Linux
-- **Option 1 (Automatic script)**: Copy `launch_linux.sh` into your VT4 folder and run `chmod +x launch_linux.sh && ./launch_linux.sh` (auto-detects `umu-run`, Steam Proton, or Wine and sets `WINEDLLOVERRIDES="xlive,d3dx9_43=n,b"`).
+- **1-Click Full 84 Setup**: Extract `VT4_Legends-v1.0.2-Windows-x86.zip` next to `VT4.exe` and run `chmod +x install_full_84.sh launch_linux.sh && ./install_full_84.sh`.
+- **Option 1 (Automatic script)**: Run `./launch_linux.sh` (auto-detects `umu-run`, Steam Proton, or Wine and sets `WINEDLLOVERRIDES="xlive,d3dx9_43=n,b"`).
 - **Option 2 (Lutris / Bottles / Wine)**: Set executable to `VT4.exe` and add DLL override **`xlive,d3dx9_43=n,b`** (let Wine use its builtin `msvcr90` and FAudio `xaudio2_7`). Our `xlive.dll` automatically bypasses Wine's `IGameExplorer` privilege error (`0x00404f20`) and `SM_REMOTESESSION` (`0x0040533a`).
 
 ### 🎮 Steam Deck (SteamOS)
-1. Copy the mod files into your VT4 folder and add **`VT4.exe`** in Steam as a **Non-Steam Game**.
+1. In **Desktop Mode**, extract `VT4_Legends-v1.0.2-Windows-x86.zip` next to `VT4.exe` and run `./install_full_84.sh` *(unlocks all 84 players + 4 Grand Slams + Madrid)*, then add **`VT4.exe`** in Steam as a **Non-Steam Game**.
 2. Open *Properties -> Compatibility* -> check **Force the use of a specific Steam Play compatibility tool** -> select **Proton Experimental**.
 3. In *Properties -> General -> Launch Options*, paste:
    ```text
@@ -140,18 +142,14 @@
    ```
    *(Or run `./launch_linux.sh --deck` in Desktop Mode for native **`1280x800` (16:10)** + `PerfProfile=1`.)* Full guide: [LINUX_STEAMDECK_GUIDE.md](LINUX_STEAMDECK_GUIDE.md).
 
-### 📱 Android (Winlator &amp; GameHub)
-1. On PC, export a clean standalone mobile folder (or zip) from your modded PC copy:
-   ```powershell
-   py -u tools/export_android_bundle.py --zip
-   ```
-   *(Or grab `VT4_Legends-v1.0.1-Android-Launcher.zip` from Releases to add **`PLAY_VT4_LEGENDS.exe`**, which includes the embedded crest icon and sets `WINEDLLOVERRIDES`, `PULSE_LATENCY_MSEC=90`, and `DXVK_STATE_CACHE=1` automatically.)*
+### 📱 Android (Winlator &amp; GameHub — Zero-Friction All-in-One)
+1. On PC, extract both `VT4_Legends-v1.0.2-Windows-x86.zip` **and** `VT4_Legends-v1.0.2-Android-Launcher.zip` next to `VT4.exe`, then double-click **`BUILD_ANDROID_PACKAGE.bat`** *(or run `py -u tools/export_android_bundle.py --all-in-one --zip`)*. It auto-builds the 84-player pack if needed and prepares a turnkey **`VT4_Legends_Android/`** folder with `PLAY_VT4_LEGENDS.exe`, `d3dx9_43.dll`, `vt4_settings.ini` (`Auto 1:1`, `PerfProfile=2`, `TouchXboxHUD=0`), `dxvk.conf`, and **ready-to-import Winlator `.icp` touch profiles**.
 2. Copy `VT4_Legends_Android/` to a short internal storage path (e.g. `/storage/emulated/0/Games/VT4_Legends_Android/`).
 3. **Winlator (Official / CMod / Frost)**:
    - Open your container file explorer -> navigate to `VT4_Legends_Android/` -> tap **`PLAY_VT4_LEGENDS.exe`** with **two fingers** *(right-click)* -> **Create Shortcut**.
-   - **Official Winlator** does not include *Add to Home Screen*: exit the container and launch in 1 tap from Winlator's **Shortcuts** tab (`⋮ -> Settings` lets you pin *Virtual Gamepad*, `960x540`, and `ALSA` audio per game). **Winlator CMod** adds `⋮ -> Add to Home Screen` for a direct Android launcher icon.
-   - In-game, swipe from the left edge -> **Input Controls -> Virtual Gamepad** (`TouchXboxHUD=0` keeps the screen clean for Winlator's native multi-touch controls; press `F6` if you ever want our built-in touch HUD).
-4. **GameHub (GameFusion)**: **Import PC Game** -> select **`PLAY_VT4_LEGENDS.exe`** (`Turnip + DXVK` on Snapdragon/Adreno, `Vortek + DXVK + ALSA` on MediaTek/Mali, `PerfProfile=2` + `Auto <=540p`). Full guide: [ANDROID_SETUP_GUIDE.md](ANDROID_SETUP_GUIDE.md).
+   - Swipe from the left edge -> **Input Controls -> Import Profile** -> pick **`VT4_Legends_Gamepad.icp`** *(persistent non-disappearing D-Pad + A/B/X/Y + L1/R1/PAUSE)* or **`VT4_Legends_KeyboardTouch.icp`** *(keyboard-mapped touch fallback, 100% immune to Winlator XInput quirks!)*.
+   - **Official Winlator** launches in 1 tap from the **Shortcuts** tab (`⋮ -> Settings` pins your imported profile, `960x540` / `1280x720`, and `ALSA` audio). **Winlator CMod** adds `⋮ -> Add to Home Screen`.
+4. **GameHub (GameFusion)**: **Import PC Game** -> select **`PLAY_VT4_LEGENDS.exe`** (`Turnip + DXVK` on Snapdragon/Adreno, `Vortek + DXVK + ALSA` on MediaTek/Mali, `PerfProfile=2` + `Auto 1:1`). Full guide: [ANDROID_SETUP_GUIDE.md](ANDROID_SETUP_GUIDE.md).
 
 ### 🚀 RecompLauncher
 - Ready-to-use [`recomplauncher.json`](recomplauncher.json), `vt4_recomp_prepare.bat`, and [`tools/setup_vt4_legends.py`](tools/setup_vt4_legends.py) (`--verify-only` hash check & automated `prepare`). Netplay crossplay guide: [ONLINE_NETPLAY_GUIDE.md](ONLINE_NETPLAY_GUIDE.md).
@@ -230,7 +228,7 @@ That happens in vanilla VT4 under Wine/Proton/Winlator (<code>IGameExplorer</cod
 
 <details>
 <summary><b>Is it safe / clean? Do I need the original VT4 PC files?</b></summary>
-Yes. This repository and its releases contain <b>zero SEGA executables, game DLLs, or proprietary binaries</b> (<code>VT4_Legends-v1.0.1-Windows-x86.zip</code> contains 0 <code>.exe</code> files, plus <code>SHA256SUMS.txt</code>). You bring your own legal PC copy of <i>Virtua Tennis 4</i> (<code>VT4.exe</code> unpacked PC v1.0, <code>5,059,400</code> bytes, <code>sha256: feae98d9...</code>).
+Yes. This repository and its releases contain <b>zero SEGA executables, game DLLs, or proprietary binaries</b> (<code>VT4_Legends-v1.0.2-Windows-x86.zip</code> contains 0 <code>.exe</code> files, plus <code>SHA256SUMS.txt</code>). You bring your own legal PC copy of <i>Virtua Tennis 4</i> (<code>VT4.exe</code> unpacked PC v1.0, <code>5,059,400</code> bytes, <code>sha256: feae98d9...</code>).
 </details>
 
 <details>

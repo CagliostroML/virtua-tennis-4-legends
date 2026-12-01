@@ -234,4 +234,34 @@ Workspace con muestras descriptivas y listas de archivos generadas por `tools/pr
 - [ ] **P2.2 — Skins Alternativos `[F]`**: crear primero los kits piloto en `assets/skins_alt_workspace/` (p. ej. Alcaraz US Open, Sinner Roma Negro, Nadal RG '08, Federer Wimbledon '07) y generalizar el selector `[F]` mediante tabla dinámica que compruebe en disco si el `.sdo` alternativo existe antes de habilitar `[F]`.
 - [ ] **P2.3 — Packs de voces en partido (`assets/voices_workspace/` -> `game/archive/voices/`)**: grabar/importar gritos, saques y celebraciones por jugador *(próximamente)*.
 
+---
+
+## 🛠️ Fase 7: `v1.0.2` — Cierre de Quejas de Comunidad (Reddit + GitHub) & Fixes Móvil
+
+Recopilación directa de los comentarios en `r/decomps` (`136` upvotes, `77` comentarios visibles al `2026-12-01`) y las `4` issues abiertas en GitHub (`1,105` descargas acumuladas entre `v1.0` y `v1.0.1`).
+
+### P0 — Crítico / Bloqueante (Experiencia Plug & Play PC + Android)
+- [x] **P0.7 — Instalador 1-clic "Todo en Uno" para PC y Steam Deck (`u/DARKJHON_1203`, `u/DmitryChernov`, `u/Like_a_Dodo`, `u/Cogollitosman`, `u/iANiMeX`, `u/TennisGames4Ever`, `u/Silent-Run-7739`, GitHub `#4 @devaser`)**:
+  - *Solución implementada*: `tools/install_full_84.py` + `tools/INSTALL_84_PLAYERS.bat` + `tools/install_full_84.sh` + parametrización `--game-dir` en `vt4_archive.py`, `build_all_sdo_models.py`, `build_grand_slam_stages.py`, `make_madrid_blue_clay.py` y `update_custom_assets.py`. Todo empaquetado directamente en `VT4_Legends-v1.0.2-Windows-x86.zip` (**0 `.exe`**, solo `Pillow` + `numpy`, `84/84` retratos, `59/59` `.sdo`, `4` Grand Slams + Madrid y `fwDataDB_Stage.txt` LF).
+- [x] **P0.8 — Fix `IDs 26..37` sin `fwDataDB_Player.bin` custom + `.gitattributes` LF (GitHub `#3 @hamzamix`)**:
+  - *Solución implementada*: Extendidos los 16 hooks `hk_PlayerDB_*` + `hk_ModelSdo_GetAuthor` + `hk_ServeMin_GetFloat` en `src/xlive/xlive.c` para cubrir `IDs 26..83` en RAM (verificado en vivo con `fwDataDB_Player.bin` oculto: `rc=0, height_is_zero=0, mot_fix=0, exc=0`), más `.gitattributes` con `eol=lf` para `.txt`/`.sh` y `binary` para `.sto`/`.bin`/`.sdo`/`.dds`.
+- [/] **P0.9 — Fix Móvil / Winlator: tamaño del Shortcut, devolución al resto y D-Pad**:
+  - *Código implementado (`v1.0.2`)*: Eliminado recorte `540p` en `Auto` (`1:1` al contenedor con `SW_SHOWNORMAL` y monitor físico), combinación multi-slot `XInput + joyGetPosEx` sin bloqueo cuando slot `0` devuelve `0`, folding de bits nativos en el buffer de resto de 20 ticks + `[VT4-InputDiag]`, y perfiles `.icp` sin `toggleSwitch`. *Pendiente de prueba final en vivo en REDMI Note 15 al conectar el móvil.*
+- [x] **P0.10 — Arreglar texturas corruptas / pantalla negra por MSAA y escalado `1440p` en Windows (`u/DmitryChernov`, `u/funnykid68`, `u/ProbotectorX`)**:
+  - *Solución implementada*: Default cambiado a `AntiAliasing=0`, `MultiSample = g_cfg_antialiasing` forzado en `hk_CreateRenderTarget` y `hk_CreateDepthStencilSurface`, y `SetProcessDpiAwarenessContext(PER_MONITOR_AWARE_V2)` -> `shcore.dll` -> `SetProcessDPIAware()` + rectángulo físico vía `MonitorFromWindow`/`GetMonitorInfoA`.
+- [x] **P0.11 — Diagnóstico de `"Ordinal not found"` al abrir `VT4.exe` (`u/desmond_kof`, GitHub `#2 @desmaku`)**:
+  - *Solución implementada*: Ampliada tabla GFWL en `src/xlive/xlive.def` + `src/xlive/xlive.c` de 79 a **138 ordinales únicos** (`1`, `7..15`, `18`, `22`, `26`, `28`, `39`, `42..43`, `53..56`, `58`, `63`, `65..68`, `75`, `5000..5033`, `5250..5377`) y mensaje claro en `verify_vt4_exe_signature()` indicando requisitos exactos de `VT4.exe` PC v1.0 unpacked.
+- [x] **P0.12 — Wrapper Android "Todo en Uno" de mínima fricción**:
+  - *Solución implementada*: `tools/VT4_Legends_Gamepad.icp` (D-Pad fijo + A/B/X/Y + L1/R1/PAUSE), `tools/VT4_Legends_KeyboardTouch.icp` (respaldo teclado), `tools/BUILD_ANDROID_PACKAGE.bat`, y `export_android_bundle.py --game-dir --all-in-one` con fallback a `PLAY_VT4_LEGENDS.exe` precompilado (sin requerir Zig en PC destino).
+
+### P1 — Comunidad, Guías y Seguimiento (`v1.0.2`)
+- [ ] **P1.5 — Responder pendientes en Reddit (13 nuevos + 3 de v1.0.1: `u/nstern2`, `u/cxmachi`/`u/Red_Kenny`, `u/Potential-Ant9152`) y en GitHub Issues `#1..#4`**:
+  - Resolver dudas de `u/Frankiemd2022` (no distribuimos `VT4.exe` por copyright), cerrar `#1` (`@mloaizavega7-boop` / `@Frannnkk` confirmando `v1.0.1` 0 `.exe`), responder `#2`, `#3`, `#4` en cuanto salga `v1.0.2`.
+- [ ] **P1.6 — Vídeo tutorial corto de instalación (`u/Outrageous_Course_31`) + clarificar instrucciones para usuarios no técnicos (`u/DmitryChernov`)**:
+  - Grabar/enlazar guía paso a paso de 2 minutos (Windows + Android Winlator) una vez integrado el instalador 1-clic `P0.7`.
+- [ ] **P1.7 — Completar envío en RecompLauncher (`u/cxmachi`)**:
+  - Sesión pausada en login de GitHub + Turnstile en `recomplauncher.com/submit?platform=pc`; completar envío cuando el usuario inicie sesión.
+- [ ] **P1.8 — Iteración de físicas realistas estilo Top Spin 4 (`u/Potential-Ant9152`)**:
+  - Profundizar `ProPhysics=1` (peso de bola, ventanas de timing, diferencia tierra/hierba/dura) tras estabilizar los P0 de `v1.0.2`.
+
 

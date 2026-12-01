@@ -4,17 +4,19 @@ Guía práctica para ejecutar **Virtua Tennis 4: Legends & Next-Gen Edition** co
 
 ---
 
-## ⚡ Inicio Rápido en 3 Pasos (El camino más simple)
+## ⚡ Inicio Rápido Todo en Uno (1 Clic PC -> Android + Perfil `.icp`)
 
-> **¿Por qué no hay archivo `.apk`?** `VT4.exe` es un binario nativo de Windows x86 (32 bits) con Direct3D 9 parcheado en memoria por `xlive.dll`. Compilarlo a un `.apk` nativo ARM64 requeriría decompilar todo el juego desde cero; en **GameHub** o **Winlator** ya corre a **60 FPS** con DXVK + Turnip usando nuestro lanzador directo de 1 toque.
+> **¿Por qué no hay archivo `.apk`?** `VT4.exe` es un binario nativo de Windows x86 (32 bits) con Direct3D 9 parcheado en memoria por `xlive.dll`. Compilarlo a un `.apk` nativo ARM64 requeriría decompilar todo el juego desde cero; en **GameHub** o **Winlator** ya corre a **60 FPS** con DXVK + Turnip/Vortek usando nuestro lanzador directo de 1 toque.
 
-1. **Prepara la carpeta lista en tu PC (o con un solo `.zip`)**:
-   - Ejecuta `py -u tools/export_android_bundle.py --zip` (genera `dist/android/VT4_Legends_Android/` **y** un único archivo `dist/android/VT4_Legends_Android_Full.zip` listo para pasar por cable USB).
-   - Copia o descomprime la carpeta en una **ruta corta de la memoria interna** del móvil, por ejemplo `/storage/emulated/0/Games/VT4_Legends_Android/` *(nunca desde tarjeta SD)*.
-2. **Importa `PLAY_VT4_LEGENDS.exe`**:
+1. **Construye la carpeta móvil en 1 clic desde PC**:
+   - Extrae `VT4_Legends-v1.0.2-Windows-x86.zip` y `VT4_Legends-v1.0.2-Android-Launcher.zip` en tu carpeta PC de `VT4.exe` y haz doble clic en **`BUILD_ANDROID_PACKAGE.bat`** *(o ejecuta `py -u tools/export_android_bundle.py --all-in-one --zip`)*.
+   - Copia la carpeta generada **`VT4_Legends_Android/`** a una **ruta corta de la memoria interna** del móvil, por ejemplo `/storage/emulated/0/Games/VT4_Legends_Android/` *(nunca desde tarjeta SD)*.
+2. **Importa `PLAY_VT4_LEGENDS.exe` y el perfil táctil `.icp`**:
    - **En GameHub**: `Import PC Game` -> elige `PLAY_VT4_LEGENDS.exe` -> selecciona **1280x720**, **Turnip** (Adreno) o **Vortek** (Mali) y **DXVK Async**.
-   - **En Winlator CMod / Frost**: abre el contenedor -> clic derecho / pulsación larga en `PLAY_VT4_LEGENDS.exe` -> `Create Shortcut` -> desde la pestaña *Shortcuts*, `Add to Home Screen`.
-3. **¡A jugar en 1 toque!**: `PLAY_VT4_LEGENDS.exe` (Win32 puro sin UCRT) activa automáticamente `xlive,d3dx9_43=n,b` (dejando a Wine usar su `msvcr90` y `xaudio2_7` estables), omite el fallo de `IGameExplorer` / Control Parental en Wine (`0x00404f20`), activa el perfil ligero **`PerfProfile=2`** (`UseD3D9Ex=1` con fallback automático a D3D9) y deja **`TouchXboxHUD=0`** para usar limpio el **Virtual Gamepad** multitáctil de Winlator (o mando físico).
+   - **En Winlator (Oficial / CMod / Frost)**:
+     - Abre el contenedor -> dos dedos sobre `PLAY_VT4_LEGENDS.exe` -> `Create Shortcut` *(en CMod: `Add to Home Screen`)*.
+     - Menú lateral -> **Input Controls -> Import Profile**: importa **`VT4_Legends_Gamepad.icp`** *(cruceta fija que nunca desaparece + diamantes A/B/X/Y + L1/R1/PAUSE)* o **`VT4_Legends_KeyboardTouch.icp`** *(modo teclado inmune a fallos de XInput en Winlator si el resto no responde)*.
+3. **¡A jugar en 1 toque!**: `PLAY_VT4_LEGENDS.exe` (Win32 puro sin UCRT) activa automáticamente `xlive,d3dx9_43=n,b`, omite el fallo de `IGameExplorer` en Wine (`0x00404f20`), activa **`PerfProfile=2`**, ajusta resolución **1:1 exacta al contenedor (`Width=0 / Height=0`)** sin recorte a 540p y combina todos los slots XInput + WinMM para garantizar el resto de saque (`TouchXboxHUD=0`, con `[F6]` opcional).
 
 ---
 
