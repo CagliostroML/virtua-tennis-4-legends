@@ -45,4 +45,4 @@ Documento vivo de seguimiento del proyecto **Virtua Tennis 4: Legends & Next-Gen
 ## Fase 5 — Publicación `v1.0.3` y Respuestas en GitHub/Reddit
 - [x] Construir y verificar Release `v1.0.3` en instalación limpia externa (`test_clean_portable.py`). *(`package_release.py` -> `VT4_Legends-v1.0.3-Windows-x86.zip` `434` archivos / `13,716,243` B + `VT4_Legends-v1.0.3-Android-Launcher.zip` `10` archivos / `265,021` B; `test_clean_portable.py` PASSED Test A+B+C, `install_full_84.py --verify-only` VERIFIED)*
 - [x] Publicar Release `v1.0.3` en GitHub (ZIPs + `SHA256SUMS.txt`) y responder Issues #6 y #5. *(Publicada en `releases/tag/v1.0.3` con 3 adjuntos; respondidos Issues `#6` y `#5`)*
-- [ ] Responder comentarios nuevos en Reddit (`u/TennisGames4Ever`, `u/Rooney-90`, `u/Silent-Run-7739`, etc.) — en pausa hasta prueba personal del usuario.
+- [x] Responder comentarios nuevos y chat en Reddit (`u/Rooney-90`, `u/Red_Kenny`, `u/Silent-Run-7739`, `u/TennisGames4Ever`, `u/nstern2`, `u/Outrageous_Course_31`, y chats de `u/TennisGames4Ever`, `u/Silent-Run-7739`, `u/Like_a_Dodo`, sin duplicados). *(Verificado en `https://www.reddit.com`)*
