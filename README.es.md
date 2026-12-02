@@ -15,9 +15,9 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/Estado-WIP%20(En%20Desarrollo)-f9a825?style=flat-square" alt="Estado WIP">
-  <img src="https://img.shields.io/badge/Release-v1.0.2-1e88e5?style=flat-square" alt="Release v1.0.2">
+  <img src="https://img.shields.io/badge/Release-v1.0.3-1e88e5?style=flat-square" alt="Release v1.0.3">
   <img src="https://img.shields.io/badge/Roster-84%20Jugadores-2e7d32?style=flat-square" alt="Roster 84">
-  <img src="https://img.shields.io/badge/Modelos%203D-59%20SDO%20%2B%20Caras%20UV-8e24aa?style=flat-square" alt="59 SDO">
+  <img src="https://img.shields.io/badge/Modelos%203D-59%20SDO%20%2B%20Cycles%20PBR-8e24aa?style=flat-square" alt="59 SDO">
   <img src="https://img.shields.io/badge/Estadios-4%20Grand%20Slams%20%2B%20Madrid-00897b?style=flat-square" alt="Grand Slams">
   <img src="https://img.shields.io/badge/Motor-D3D9%20%2B%20NextGenFX-6a1b9a?style=flat-square" alt="D3D9 NextGenFX">
   <img src="https://img.shields.io/badge/Plataformas-Windows%20%7C%20Linux%20%7C%20Steam%20Deck%20%7C%20Android-ef6c00?style=flat-square" alt="Platforms">
@@ -39,15 +39,15 @@
 > **Aviso Legal:** Este repositorio contiene exclusivamente código fuente propio del mod (`src/`), herramientas de generación (`tools/`), capturas y documentación. **No incluye ni distribuye archivos, ejecutables ni assets originales de SEGA** (`VT4.exe`, `vt4.dll`, `resource*.bin`, modelos o texturas base). Requiere una copia legítima de *Virtua Tennis 4* para PC.
 
 > [!NOTE]
-> **Proyecto en Desarrollo (`WIP`) — Instalador 1-Clic de 84 Tenistas y Modo Núcleo Seguro:** Este proyecto está **WIP** como cargador nativo Win32 por ingeniería inversa (`xlive.dll`) + generador local de assets. Como la descarga de GitHub (`VT4_Legends-v1.0.2-Windows-x86.zip`, **0 `.exe`**) no distribuye archivos de SEGA, copiar solo `xlive.dll` arranca en **Modo Núcleo Seguro** (`26` jugadores originales + jefes + 60 FPS, NextGenFX, Marcadores TV, ProPhysics, `4:3`/16:10 y Netplay LAN). Para desbloquear al instante los **84 tenistas, 59 modelos 3D, 4 Grand Slams y Madrid Tierra Azul**, haz doble clic en **`INSTALL_84_PLAYERS.bat`** (Windows) o ejecuta **`./install_full_84.sh`** (Linux / Steam Deck) incluidos dentro del mismo ZIP.
+> **Proyecto en Desarrollo (`WIP`) — Instalador 1-Clic de 84 Tenistas y Modo Núcleo Seguro:** Este proyecto está **WIP** como cargador nativo Win32 por ingeniería inversa (`xlive.dll`) + generador local de assets. Como la descarga de GitHub (`VT4_Legends-v1.0.3-Windows-x86.zip`, **0 `.exe`**) no distribuye archivos de SEGA, copiar solo `xlive.dll` arranca en **Modo Núcleo Seguro** (`26` jugadores originales + jefes + 60 FPS, NextGenFX, Marcadores `[F7]`, Multijugador Local 2P–4P, `4:3`/16:10 y Netplay LAN). Para desbloquear al instante los **84 tenistas, 59 modelos 3D Blender Cycles PBR, 4 Grand Slams y Madrid Tierra Azul**, haz doble clic en **`INSTALL_84_PLAYERS.bat`** (Windows) o ejecuta **`./install_full_84.sh`** (Linux / Steam Deck) incluidos dentro del mismo ZIP.
 
 ---
 
 ## ✨ Características Principales
 
 ### 🏆 Roster Histórico &amp; Next-Gen de 84 Tenistas (`IDs 0..83`)
-- **Paginación nativa en `CharaSelect`** (`Q` / `E` o `LB` / `RB`) ampliada de 26 a **84 jugadores jugables** distribuidos en **4 páginas por épocas**, conservando intactos todos los personajes originales.
-- **59 modelos 3D `.sdo` personalizados**: cabezas esculpidas en 3D, **caras UV 3D personalizadas** ([local_identity_uv.py](tools/local_identity_uv.py) / [studio_face_factory.py](tools/studio_face_factory.py)), ojos HD con supersampling 4x, pelo volumétrico y escalado físico de huesos.
+- **Paginación nativa en `CharaSelect`** (`Q` / `E` o `LB` / `RB`) ampliada de 26 a **84 jugadores jugables** distribuidos en **4 páginas por épocas**, conservando intactos los personajes originales y con **paridad total Humano + IA al resto/golpes (`PlayerAnimSwing::BuildSwingList` + hooks IA para `IDs 26–83`)**.
+- **59 modelos 3D `.sdo` (Blender 4.2 Cycles PBR)**: cabezas 3DMM con `Shrinkwrap`, **caras UV alineadas con MediaPipe 478 TPS (`assets/face_uv_pack/`)**, mapas horneados en Cycles (**Normales `+Y`, AO geométrico y brillo mate/satén**), **esculpido estanco de cuerpo atlético y pelo 3D** ([blender_pbr_pipeline.py](tools/blender_pbr_pipeline.py), [blender_body_hair_sculpt.py](tools/blender_body_hair_sculpt.py)), escalado uniforme de altura (sin cuerpos deformados) y ojos HD 4x — todo aplicado **100% offline sin tener Blender instalado** mediante `INSTALL_84_PLAYERS.bat`.
 - **85/85 retratos 2D a todo color** (`photo_L`, `photo_eye`, `photo_S` + skin doble Agassi `'91`, generados 100% offline a partir de los **59 recortes de estudio en PNG** incluidos en el ZIP — ver [CREDITS_PORTRAITS.md](CREDITS_PORTRAITS.md)), **país exacto en pantalla de carga y tarjeta bio en los 6 idiomas** (`hk_StoLookup` `tbl[31]` + `CMN_LOAD_PL_HOME`), **los 22 PlayStyles oficiales desacoplados**, **estadísticas Prime científicas para los 84 jugadores (`0..83`)** ([player_stats.h](src/xlive/player_stats.h), [PRIME_STATS_METHODOLOGY.md](docs/PRIME_STATS_METHODOLOGY.md)) y tabla de voces para 84 IDs ([voice_packs.h](src/xlive/voice_packs.h)).
 - **Desbloqueo total (`EXTRA-1`)** de leyendas, jefes SEGA (`King`, `Duke`, `T. Tenniel`, `V. Virnie`), estadios y catálogo SPT de serie.
 
@@ -114,6 +114,12 @@
       <br/><sub><b>Multiverso Arcade (EE-2)</b> — Batalla de las Superficies 50% Hielo / 50% Barro</sub>
     </td>
   </tr>
+  <tr>
+    <td align="center" colspan="2">
+      <img src="docs/screenshots/07_blender_pbr_top12.jpg" alt="Auditoría Blender 4.2 Cycles PBR"/>
+      <br/><sub><b>Auditoría Blender 4.2 Cycles PBR + Esculpido 3DMM</b> — Mapas normales tangentes (+Y), AO geométrico y brillo mate/satén aplicados offline a los 59 modelos</sub>
+    </td>
+  </tr>
 </table>
 
 ---
@@ -123,18 +129,18 @@
 > **Requisitos previos**: Una copia legítima desempaquetada de *Virtua Tennis 4* para PC (`VT4.exe` PC v1.0, `5,059,400` B, `vt4.dll`, `resource.bin`, `resource.1.bin`).
 
 ### 🪟 Windows (PC — ¡84 Tenistas en 1 Clic!)
-1. Descarga **`VT4_Legends-v1.0.2-Windows-x86.zip`** desde Releases (**0 `.exe`** + `SHA256SUMS.txt` para evitar avisos en navegadores).
+1. Descarga **`VT4_Legends-v1.0.3-Windows-x86.zip`** desde Releases (**0 `.exe`** + `SHA256SUMS.txt` para evitar avisos en navegadores).
 2. Descomprímelo junto a `VT4.exe` (PC v1.0 unpacked de `5,059,400` B).
-3. Haz doble clic en **`INSTALL_84_PLAYERS.bat`** *(usa Python 3.10+ + `Pillow`/`numpy` para construir **100% offline** desde tus propios `resource*.bin`: los **84 tenistas, 59 modelos `.sdo`, 59 retratos de estudio recortados a mano + 85 eye-strips (`photo_L`/`photo_S`/`photo_eye` incl. Agassi `'91`), 4 Grand Slams, Madrid Tierra Azul y armas EE-3**, e incluye `[2]` diagnóstico SHA-256 `--diagnose`. Nota: los rostros UV esculpidos de las capturas son workspaces locales opcionales; si omites este paso, sigues en **Modo Núcleo Seguro `26+2`**)*.
-4. Abre **`VT4.exe`**: `xlive.dll` valida la firma PE, crea `save\Config.txt`, adapta `Locale=auto` a tu Windows, deja `AntiAliasing=0` por defecto (evita fondos negros MSAA) y ofrece **16:9**, **16:10** y **4:3 Arcade** (`F2` -> *GRÁFICOS HD Y LEGENDS*).
+3. Haz doble clic en **`INSTALL_84_PLAYERS.bat`** *(usa Python 3.10+ + `Pillow`/`numpy` para construir **100% offline** desde tus propios `resource*.bin`: los **84 tenistas, 59 modelos `.sdo` con PBR Cycles + 3DMM, 59 retratos de estudio recortados a mano + 85 eye-strips (`photo_L`/`photo_S`/`photo_eye` incl. Agassi `'91`), 4 Grand Slams, Madrid Tierra Azul y armas EE-3**, e incluye `[2]` diagnóstico SHA-256 `--diagnose`. Si omites este paso, sigues en **Modo Núcleo Seguro `26+2`**)*.
+4. Abre **`VT4.exe`**: `xlive.dll` valida la firma PE, crea `save\Config.txt`, adapta `Locale=auto` a tu Windows, autodetecta resolución nativa `1:1` (`Width=0`/`Height=0`) con **`AntiAliasing=4`** *(fallback automático seguro `4->2->0`)* y **`CleanPostFX=2`** *(nitidez + luz natural)*, soporta **Multijugador Local 2P–4P** de serie y alterna el marcador TV compacto `[F7]` en vivo (`F2` -> *GRÁFICOS HD Y LEGENDS*).
 
 ### 🐧 Linux
-- **Instalador 1-Clic 84 Tenistas**: Descomprime `VT4_Legends-v1.0.2-Windows-x86.zip` junto a `VT4.exe` y ejecuta `chmod +x install_full_84.sh launch_linux.sh && ./install_full_84.sh`.
+- **Instalador 1-Clic 84 Tenistas**: Descomprime `VT4_Legends-v1.0.3-Windows-x86.zip` junto a `VT4.exe` y ejecuta `chmod +x install_full_84.sh launch_linux.sh && ./install_full_84.sh`.
 - **Opción 1 (Script automático)**: Ejecuta `./launch_linux.sh` (autodetecta `umu-run`, Proton o Wine con `WINEDLLOVERRIDES="xlive,d3dx9_43=n,b"`).
 - **Opción 2 (Lutris / Bottles / Wine)**: Ejecuta `VT4.exe` fijando **`xlive,d3dx9_43=n,b`** (mantén `msvcr90` y FAudio `xaudio2_7` propios de Wine). Nuestro `xlive.dll` corrige automáticamente `IGameExplorer` (`0x00404f20`) y `SM_REMOTESESSION` (`0x0040533a`).
 
 ### 🎮 Steam Deck (SteamOS)
-1. En **Modo Escritorio**, descomprime `VT4_Legends-v1.0.2-Windows-x86.zip` junto a `VT4.exe` y ejecuta `./install_full_84.sh` *(genera los 84 jugadores + Grand Slams + Madrid)*; luego añade **`VT4.exe`** en Steam como **Juego que no es de Steam**.
+1. En **Modo Escritorio**, descomprime `VT4_Legends-v1.0.3-Windows-x86.zip` junto a `VT4.exe` y ejecuta `./install_full_84.sh` *(genera los 84 jugadores + Grand Slams + Madrid)*; luego añade **`VT4.exe`** en Steam como **Juego que no es de Steam**.
 2. En *Propiedades -> Compatibilidad*, marca forzar compatibilidad y elige **Proton Experimental**.
 3. En *Propiedades -> General -> Parámetros de lanzamiento*, pega:
    ```text
@@ -143,7 +149,7 @@
    *(También puedes usar `./launch_linux.sh --deck` en Modo Escritorio con resolución nativa **`1280x800` (16:10)** y `PerfProfile=1`.)* Guía completa: [LINUX_STEAMDECK_GUIDE.md](LINUX_STEAMDECK_GUIDE.md).
 
 ### 📱 Android (Winlator y GameHub — Todo en Uno)
-1. En PC, descomprime `VT4_Legends-v1.0.2-Windows-x86.zip` **y** `VT4_Legends-v1.0.2-Android-Launcher.zip` junto a `VT4.exe`, y haz doble clic en **`BUILD_ANDROID_PACKAGE.bat`** *(o `py -u tools/export_android_bundle.py --all-in-one --zip`)*. Genera automáticamente el pack de 84 si falta y deja lista una carpeta **`VT4_Legends_Android/`** con `PLAY_VT4_LEGENDS.exe`, `d3dx9_43.dll`, `vt4_settings.ini` (`Auto 1:1`, `PerfProfile=2`, `TouchXboxHUD=0`), `dxvk.conf` y los **perfiles `.icp` de Winlator**.
+1. En PC, descomprime `VT4_Legends-v1.0.3-Windows-x86.zip` **y** `VT4_Legends-v1.0.3-Android-Launcher.zip` junto a `VT4.exe`, y haz doble clic en **`BUILD_ANDROID_PACKAGE.bat`** *(o `py -u tools/export_android_bundle.py --all-in-one --zip`)*. Genera automáticamente el pack de 84 si falta y deja lista una carpeta **`VT4_Legends_Android/`** con `PLAY_VT4_LEGENDS.exe`, `d3dx9_43.dll`, `vt4_settings.ini` (`Auto 1:1`, `PerfProfile=2`, `TouchXboxHUD=0`), `dxvk.conf` y los **perfiles `.icp` de Winlator**.
 2. Copia `VT4_Legends_Android/` a una ruta corta de tu memoria interna (p. ej. `/storage/emulated/0/Games/VT4_Legends_Android/`).
 3. **Winlator (Oficial / CMod / Frost)**:
    - Abre el explorador dentro del contenedor -> navega a `VT4_Legends_Android/` -> toca **`PLAY_VT4_LEGENDS.exe`** con **dos dedos** *(clic derecho)* -> **Create Shortcut**.
@@ -228,7 +234,7 @@ Ocurre en el VT4 original bajo Wine/Proton/Winlator (chequeo de Control Parental
 
 <details>
 <summary><b>¿Es limpio / legal? ¿Necesito los archivos originales de Virtua Tennis 4 PC?</b></summary>
-Sí. Este repositorio y sus descargas contienen <b>cero ejecutables, DLLs ni archivos propietarios de SEGA</b> (<code>VT4_Legends-v1.0.2-Windows-x86.zip</code> tiene 0 <code>.exe</code> y va acompañado de <code>SHA256SUMS.txt</code>). Necesitas tu copia legal de <i>Virtua Tennis 4</i> PC (<code>VT4.exe</code> v1.0 unpacked de <code>5,059,400</code> bytes, <code>sha256: feae98d9...</code>).
+Sí. Este repositorio y sus descargas contienen <b>cero ejecutables, DLLs ni archivos propietarios de SEGA</b> (<code>VT4_Legends-v1.0.3-Windows-x86.zip</code> tiene 0 <code>.exe</code> y va acompañado de <code>SHA256SUMS.txt</code>). Necesitas tu copia legal de <i>Virtua Tennis 4</i> PC (<code>VT4.exe</code> v1.0 unpacked de <code>5,059,400</code> bytes, <code>sha256: feae98d9...</code>).
 </details>
 
 <details>

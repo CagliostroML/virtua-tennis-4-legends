@@ -69,21 +69,9 @@ def _hair_to_rgb(target_rgb, base_lum=0.15, contrast=0.55):
 
 
 def physique(h=1.0, chest=1.0, sh=1.0, arm=1.0, thigh=1.0, calf=1.0):
+    hc = max(0.94, min(1.06, float(h)))
     return {
-        "Reference": (h, h, h),
-        "Spine": (1.0, chest, chest),
-        "Spine1": (1.0, chest * 1.02, chest * 1.02),
-        "Spine2": (1.0, chest * 1.04, chest * 1.04),
-        "LeftShoulder": (sh, chest, chest),
-        "RightShoulder": (sh, chest, chest),
-        "LeftArm": (1.0, arm, arm),
-        "RightArm": (1.0, arm, arm),
-        "LeftForeArm": (1.0, arm * 0.96, arm * 0.96),
-        "RightForeArm": (1.0, arm * 0.96, arm * 0.96),
-        "LeftUpLeg": (1.0, thigh, thigh),
-        "RightUpLeg": (1.0, thigh, thigh),
-        "LeftLeg": (1.0, calf, calf),
-        "RightLeg": (1.0, calf, calf),
+        "Reference": (hc, hc, hc),
     }
 
 
@@ -699,17 +687,25 @@ def main(game_dir: str | None = None, skip_workspace: bool | None = None):
                 spec["special"](dec, slots)
                 tweaks += 1
 
-            # Inject edited_face_uv.png if present in workspace
-            custom_face_path = os.path.join(ws_dir, "edited_face_uv.png")
+            # Inject edited_face_uv (TPS-aligned -> workspace PNG -> bundled/repo WebP/PNG face_uv_pack)
+            face_candidates = [
+                os.path.join(ws_dir, "edited_face_uv_aligned.png"),
+                os.path.join(ws_dir, "edited_face_uv.png"),
+                os.path.join(target_game_dir, "assets", "face_uv_pack", f"{spec['folder']}.webp"),
+                os.path.join(target_game_dir, "assets", "face_uv_pack", f"{spec['folder']}.png"),
+                os.path.join(REPO_ROOT, "assets", "face_uv_pack", f"{spec['folder']}.webp"),
+                os.path.join(REPO_ROOT, "assets", "face_uv_pack", f"{spec['folder']}.png"),
+            ]
+            custom_face_path = next((p for p in face_candidates if os.path.isfile(p)), None)
             has_custom_face = False
-            if face_slot and os.path.exists(custom_face_path):
+            if face_slot and custom_face_path:
                 cf = Image.open(custom_face_path).convert("RGBA").resize((face_slot["w"], face_slot["h"]), Image.Resampling.LANCZOS)
                 orig_a = extract_slot_image(dec, face_slot).getchannel("A")
                 cf.putalpha(orig_a)
                 replace_sdo_tex(dec, face_slot, cf)
                 has_custom_face = True
 
-            # Apply 3D physique bone scaling
+            # Apply uniform 3D height bone scaling (Reference only; no non-uniform limb shear)
             scaled = scale_sdo_bones(dec, spec["bones"])
 
             # Compress and write .sdo + .zml
@@ -730,7 +726,7 @@ def main(game_dir: str | None = None, skip_workspace: bool | None = None):
                 "bones_scaled": scaled,
                 "height_scale": spec["bones"]["Reference"][0],
             }
-            print(f"[{spec['folder']:9s}] {out_stem}.sdo <- {base} | bones={scaled}/14 | tex={tweaks} | face={'CUSTOM' if has_custom_face else 'base'}")
+            print(f"[{spec['folder']:9s}] {out_stem}.sdo <- {base} | bones={scaled}/1 | tex={tweaks} | face={'CUSTOM' if has_custom_face else 'base'}")
 
     if not skip_workspace:
         with open(os.path.join(FACE_WS_DIR, "manifest.json"), "w", encoding="utf-8") as f:

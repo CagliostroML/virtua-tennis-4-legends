@@ -714,6 +714,7 @@ def main() -> int:
     sys.path.insert(0, TOOLS_DIR)
     import vt4_archive
     import build_all_sdo_models
+    import sculpt_sdo_head
     import build_grand_slam_stages
     import make_madrid_blue_clay
     import build_ee3_rackets
@@ -721,8 +722,16 @@ def main() -> int:
     vt4_archive.set_game_dir(game_dir)
     os.makedirs(os.path.join(game_dir, "save"), exist_ok=True)
 
-    print("\n[1/6] Building all 59 custom 3D player models (IDs 26..83 + Agassi '06)...")
+    print("\n[1/6] Building all 59 custom 3D player models + custom face UVs (IDs 26..83 + Agassi '06)...")
     build_all_sdo_models.main(game_dir=game_dir, skip_workspace=True)
+    pbr_pack_dir = os.path.join(ROOT_DIR, "assets", "blender_pbr_pack")
+    if os.path.isdir(pbr_pack_dir):
+        print("[1b/6] Applying Blender Cycles PBR + 3DMM head/body/hair pack for all 59 players...")
+        import apply_blender_pbr_pack
+        apply_blender_pbr_pack.run_all(game_dir=game_dir)
+    else:
+        print("[1b/6] Sculpting 3D anatomical head geometry for custom players...")
+        sculpt_sdo_head.run_all(audit_sheet_path=None, game_dir=game_dir)
 
     print("\n[2/6] Building 4 Official Grand Slam stadiums (AO, Roland Garros, Wimbledon, US Open)...")
     build_grand_slam_stages.main(game_dir=game_dir, skip_preview=True)

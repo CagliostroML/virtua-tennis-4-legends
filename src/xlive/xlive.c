@@ -231,11 +231,11 @@ static uint32_t g_cfg_remove_live = 1;
 static uint32_t g_cfg_classic_tv_cam = 0; // 0=Off, 1=Lock Classic VT2 TV Camera & disable ShotCamera zoom
 static uint32_t g_cfg_match_speed_mode = 0; // 0=Normal 1.0x, 1=VT2 Turbo 1.20x, 2=VT2 Hyper 1.35x, 3=Pro Sim 0.90x
 static uint32_t g_cfg_exb_rules = 0; // 0=Manual/Estandar, 1=3 Sets x 6J + TB, 2=Grand Slam 5 Sets x 6J + TB, 3=5 Sets Ventaja
-static uint32_t g_cfg_clean_postfx = 1; // 0=Original SEGA (Bloom+Blur), 1=Ultra Nitido (Sin Bloom/Blur), 2=Suave (35% Glare)
+static uint32_t g_cfg_clean_postfx = 2; // 0=Original SEGA (Bloom+Blur), 1=Ultra Nitido (Sin Bloom/Blur), 2=Suave (35% Glare)
 static uint32_t g_cfg_multiverse_mode = 0; // 0=Off, 1=EE-2 Batalla Hielo/Barro, 2=EE-4 Super Golpes DBZ 300%, 3=Ambos!
 #define EE_CFG_WEAPON_MODE_DEFINED
 static uint32_t g_cfg_weapon_mode = 0; // 0=Normal, 1=Raqueta Madera 70s, 2=Sarten Metalica, 3=Baguette Gigante
-static uint32_t g_cfg_broadcast_hud = 1; // 0=Off, 1=Modern Broadcast TV HUD [F7]
+static uint32_t g_cfg_broadcast_hud = 0; // 0=Off (sin solapar HUD original), 1=TV Broadcast HUD [F7]
 static uint32_t g_cfg_pro_physics = 0; // 0=Estandar VT4, 1=Simulacion Pro (Bola Realista)
 static uint32_t g_cfg_touch_hud = 0; // 0=Off, 1=Auto (Android/Wine), 2=Always Visible [F6]
 static uint32_t g_cfg_debug_log = 0; // 0=Off (normal), 1=Enable diagnostic hook logs ([DIAG-*])
@@ -278,21 +278,21 @@ static void load_vt4_settings(void) {
         if (!f && ini_path[0]) f = fopen(ini_path, "w");
         if (f) {
             fprintf(f, "[Graphics]\n"
-                       "; Resolucion: 1920x1080 (Full HD), 2560x1440 (2K QHD), 3840x2160 (4K UHD), 1280x720 (HD)\n"
-                       "Width=1920\n"
-                       "Height=1080\n"
+                       "; Resolucion: 0 = Auto 1:1 nativa del monitor, o manual (ej. 1920x1080, 2560x1440, 3840x2160)\n"
+                       "Width=0\n"
+                       "Height=0\n"
                        "; Modo Ventana: 0 = Pantalla Completa sin bordes (Borderless), 1 = Modo Ventana\n"
                        "Windowed=0\n"
                        "; Direct3D9Ex (reduce latencia y evita flicker en Alt-Tab; 0 = D3D9 estandar para GPUs antiguas/Winlator)\n"
                        "UseD3D9Ex=1\n"
-                       "; Suavizado de bordes Anti-Aliasing (MSAA): 0 = Desactivado (recomendado), 2 = 2x, 4 = 4x, 8 = 8x\n"
-                       "AntiAliasing=0\n"
+                       "; Suavizado de bordes Anti-Aliasing (MSAA): 0 = Desactivado, 2 = 2x, 4 = 4x (recomendado), 8 = 8x\n"
+                       "AntiAliasing=4\n"
                        "; Sincronizacion Vertical: 1 = Activado (60 FPS estables sin cortes), 0 = Desactivado\n"
                        "VSync=1\n"
                        "; Filtrado Anisotropico para texturas de pista ultra nitidas: 16 = Ultra Nitido, 0 = Normal\n"
                        "AnisotropicFiltering=16\n"
                        "; Nitidez PostFX (EXTRA-6): 0 = Bloom+Blur Original, 1 = Ultra Nitido (Sin Bloom/Blur), 2 = Suave 35%%\n"
-                       "CleanPostFX=1\n"
+                       "CleanPostFX=2\n"
                        "; Motor Next-Gen DirectX 9 (CAS Sharpening + ACES Filmic + Micro-Clarity, Tecla F8 en vivo): 1 = ON, 0 = OFF\n"
                        "NextGenFX=1\n"
                        "NextGenSharpen=0.22\n"
@@ -311,8 +311,8 @@ static void load_vt4_settings(void) {
                        "MultiverseMode=0\n"
                        "; Arma Arcade (EE-3): 0 = Normal, 1 = Raqueta Madera 70s, 2 = Sarten Metalica, 3 = Baguette Gigante\n"
                        "WeaponMode=0\n"
-                       "; HUD TV Retransmision (Tecla F7 en partido): 1 = Activo, 0 = Desactivado\n"
-                       "BroadcastHUD=1\n"
+                       "; HUD TV Retransmision (Tecla F7 en partido): 0 = Desactivado por defecto, 1 = Activo (abajo-izquierda)\n"
+                       "BroadcastHUD=0\n"
                        "; Fisicas Pro de Bola: 0 = Estandar VT4, 1 = Simulacion Pro (menos flotante)\n"
                        "ProPhysics=0\n"
                        "; Mando Xbox Tactil en Pantalla (Tecla F6): 0 = Off, 1 = Auto (Android/Wine), 2 = Siempre Visible\n"
@@ -336,15 +336,15 @@ static void load_vt4_settings(void) {
     }
 
     const wchar_t *iw = g_ini_path_w;
-    g_cfg_width = GetPrivateProfileIntW(L"Graphics", L"Width", 1920, iw);
-    g_cfg_height = GetPrivateProfileIntW(L"Graphics", L"Height", 1080, iw);
+    g_cfg_width = GetPrivateProfileIntW(L"Graphics", L"Width", 0, iw);
+    g_cfg_height = GetPrivateProfileIntW(L"Graphics", L"Height", 0, iw);
     g_cfg_windowed = GetPrivateProfileIntW(L"Graphics", L"Windowed", 0, iw);
     g_cfg_use_d3d9ex = GetPrivateProfileIntW(L"Graphics", L"UseD3D9Ex", 1, iw) ? 1 : 0;
-    g_cfg_antialiasing = GetPrivateProfileIntW(L"Graphics", L"AntiAliasing", 0, iw);
+    g_cfg_antialiasing = GetPrivateProfileIntW(L"Graphics", L"AntiAliasing", 4, iw);
     g_cfg_vsync = GetPrivateProfileIntW(L"Graphics", L"VSync", 1, iw);
     g_cfg_anisotropic = GetPrivateProfileIntW(L"Graphics", L"AnisotropicFiltering", 16, iw);
-    g_cfg_clean_postfx = GetPrivateProfileIntW(L"Graphics", L"CleanPostFX", 1, iw);
-    if (g_cfg_clean_postfx > 2) g_cfg_clean_postfx = 1;
+    g_cfg_clean_postfx = GetPrivateProfileIntW(L"Graphics", L"CleanPostFX", 2, iw);
+    if (g_cfg_clean_postfx > 2) g_cfg_clean_postfx = 2;
     g_cfg_remove_live = GetPrivateProfileIntW(L"Menu", L"RemoveLiveMode", 1, iw);
     wchar_t loc_w[16] = L"auto";
     GetPrivateProfileStringW(L"Menu", L"Locale", L"auto", loc_w, 16, iw);
@@ -359,7 +359,7 @@ static void load_vt4_settings(void) {
     if (g_cfg_multiverse_mode > 3) g_cfg_multiverse_mode = 0;
     g_cfg_weapon_mode = GetPrivateProfileIntW(L"Gameplay", L"WeaponMode", 0, iw);
     if (g_cfg_weapon_mode > 3) g_cfg_weapon_mode = 0;
-    g_cfg_broadcast_hud = GetPrivateProfileIntW(L"Gameplay", L"BroadcastHUD", 1, iw) ? 1 : 0;
+    g_cfg_broadcast_hud = GetPrivateProfileIntW(L"Gameplay", L"BroadcastHUD", 0, iw) ? 1 : 0;
     g_cfg_pro_physics = GetPrivateProfileIntW(L"Gameplay", L"ProPhysics", 0, iw) ? 1 : 0;
     g_cfg_touch_hud = GetPrivateProfileIntW(L"Gameplay", L"TouchXboxHUD", 0, iw);
     if (g_cfg_touch_hud > 2) g_cfg_touch_hud = 0;
@@ -522,17 +522,17 @@ static const char *s_touchhud_choices[] = {
 
 static int s_idx_res = 0;
 static int s_idx_win = 0;
-static int s_idx_msaa = 0; // 0x safe default
+static int s_idx_msaa = 2; // 4x default with safe fallback
 static int s_idx_vsync = 1;
 static int s_idx_aniso = 3; // 16x default
-static int s_idx_postfx = 1; // Clean sharp 4K default
+static int s_idx_postfx = 2; // Soft 35% bloom + crisp default
 static int s_idx_live = 1;
 static int s_idx_tvcam = 0;
 static int s_idx_speed = 0;
 static int s_idx_exbrules = 0;
 static int s_idx_multiverse = 0;
 static int s_idx_weapon = 0;
-static int s_idx_bhud = 1;
+static int s_idx_bhud = 0;
 static int s_idx_prophys = 0;
 static int s_idx_touchhud = 0;
 
@@ -1446,7 +1446,10 @@ static void render_settings_hud(void *dev) {
 
 static uint8_t g_keys_down[256] = {0};
 static uint32_t g_btn_hold[256] = {0};
-static uint32_t g_nav_hold[6] = {0};
+static uint32_t g_nav_hold[5][6] = {{0}};
+static int g_player_entry_frames = 0;
+static int g_local_human_count = 1;
+static int g_local_slot_user[4] = { 0, -1, -1, -1 };
 static int g_netplay_menu_visible = 0;
 
 static inline int is_key_down(int vk) {
@@ -1569,15 +1572,28 @@ static void xinput_read_joy_state(const VT4_JOYINFOEX *ji, float *ax, float *ay,
     *ax = x; *ay = y; *btns = b;
 }
 
-static int xinput_get_p1(float *out_ax, float *out_ay, WORD *out_btns) {
-    static uint32_t s_xi_tick = 0xFFFFFFFFu;
-    static int      s_xi_ok = 0;
-    static float    s_xi_ax = 0.0f, s_xi_ay = 0.0f;
-    static WORD     s_xi_btns = 0;
-    static int      s_last_xi_dll = -1;
-    static DWORD    s_last_xi_user = 0;
-    static int      s_last_joy_id = -1;
+static uint8_t g_xi_conn[4] = {0};
+static float   g_xi_ax[4] = {0};
+static float   g_xi_ay[4] = {0};
+static WORD    g_xi_btns[4] = {0};
+static int     g_xi_connected_count = 0;
+static int     g_xi_sole_pad = -1;
 
+static int is_mp_test_enabled(void) {
+    static int s_init = 0;
+    static int s_on = 0;
+    if (!s_init) {
+        s_init = 1;
+        char buf[16];
+        if (GetEnvironmentVariableA("VT4_MP_TEST", buf, sizeof(buf)) > 0 && buf[0] == '1') {
+            s_on = 1;
+        }
+    }
+    return s_on;
+}
+
+static void xinput_poll_all(void) {
+    static uint32_t s_xi_tick = 0xFFFFFFFFu;
     if (!g_xinput_searched) {
         g_xinput_searched = 1;
         static const char *s_dlls[3] = { "xinput1_4.dll", "xinput1_3.dll", "xinput9_1_0.dll" };
@@ -1602,108 +1618,158 @@ static int xinput_get_p1(float *out_ax, float *out_ay, WORD *out_btns) {
     }
 
     uint32_t cur_t = (g_logic_ticks ? g_logic_ticks : g_present_calls) + 1u;
-    if (s_xi_tick != cur_t) {
-        s_xi_tick = cur_t;
-        s_xi_ok = 0;
-        s_xi_ax = 0.0f;
-        s_xi_ay = 0.0f;
-        s_xi_btns = 0;
+    if (s_xi_tick == cur_t) return;
+    s_xi_tick = cur_t;
 
-        VT4_XINPUT_STATE st;
-        int xi_has_activity = 0;
-        if (s_last_xi_dll >= 0 && g_xinput_fns[s_last_xi_dll]) {
+    memset(g_xi_conn, 0, sizeof(g_xi_conn));
+    memset(g_xi_ax, 0, sizeof(g_xi_ax));
+    memset(g_xi_ay, 0, sizeof(g_xi_ay));
+    memset(g_xi_btns, 0, sizeof(g_xi_btns));
+    g_xi_connected_count = 0;
+    g_xi_sole_pad = -1;
+
+    VT4_XINPUT_STATE st;
+    for (DWORD u = 0; u < 4; u++) {
+        for (int d = 0; d < 3; d++) {
+            if (!g_xinput_fns[d]) continue;
             memset(&st, 0, sizeof(st));
-            if (g_xinput_fns[s_last_xi_dll](s_last_xi_user, &st) == 0) {
-                s_xi_ok = 1;
-                xinput_read_xi_state(&st, &s_xi_ax, &s_xi_ay, &s_xi_btns);
-                xi_has_activity = (s_xi_btns != 0 || fabsf(s_xi_ax) > 0.05f || fabsf(s_xi_ay) > 0.05f);
-            } else {
-                s_last_xi_dll = -1;
+            if (g_xinput_fns[d](u, &st) == 0) {
+                g_xi_conn[u] = 1;
+                xinput_read_xi_state(&st, &g_xi_ax[u], &g_xi_ay[u], &g_xi_btns[u]);
+                g_xi_connected_count++;
+                g_xi_sole_pad = (int)u;
+                break;
             }
-        }
-        if (!s_xi_ok || !xi_has_activity) {
-            for (int d = 0; d < 3; d++) {
-                if (!g_xinput_fns[d]) continue;
-                int found_active = 0;
-                for (DWORD u = 0; u < 4; u++) {
-                    if (s_xi_ok && d == s_last_xi_dll && u == s_last_xi_user) continue;
-                    memset(&st, 0, sizeof(st));
-                    if (g_xinput_fns[d](u, &st) == 0) {
-                        float ax = 0.0f, ay = 0.0f;
-                        WORD btns = 0;
-                        xinput_read_xi_state(&st, &ax, &ay, &btns);
-                        int active = (btns != 0 || fabsf(ax) > 0.05f || fabsf(ay) > 0.05f);
-                        if (!s_xi_ok || active) {
-                            s_xi_ok = 1;
-                            s_last_xi_dll = d;
-                            s_last_xi_user = u;
-                            s_xi_ax = ax;
-                            s_xi_ay = ay;
-                            s_xi_btns = btns;
-                            if (active) {
-                                xi_has_activity = 1;
-                                found_active = 1;
-                                break;
-                            }
-                        }
-                    }
-                }
-                if (found_active) break;
-            }
-        }
-        if (g_joy_get_pos_ex) {
-            VT4_JOYINFOEX ji;
-            int order[2] = { (s_last_joy_id == 1) ? 1 : 0, (s_last_joy_id == 1) ? 0 : 1 };
-            for (int k = 0; k < 2; k++) {
-                UINT jid = (UINT)order[k];
-                memset(&ji, 0, sizeof(ji));
-                ji.dwSize = sizeof(ji);
-                ji.dwFlags = 0xFFu;
-                if (g_joy_get_pos_ex(jid, &ji) == 0) {
-                    float jax = 0.0f, jay = 0.0f;
-                    WORD jbtns = 0;
-                    xinput_read_joy_state(&ji, &jax, &jay, &jbtns);
-                    s_xi_ok = 1;
-                    s_last_joy_id = (int)jid;
-                    s_xi_btns |= jbtns;
-                    if (fabsf(jax) > 0.05f || fabsf(jay) > 0.05f) {
-                        if (fabsf(s_xi_ax) < 0.05f && fabsf(s_xi_ay) < 0.05f) {
-                            s_xi_ax = jax;
-                            s_xi_ay = jay;
-                        }
-                    }
-                    if (!g_winmm_pad_logged) {
-                        g_winmm_pad_logged = 1;
-                        log_msg("[VT4-Mod] WinMM/DirectInput P1 joystick active (id=%u)", jid);
-                    }
-                    if (jbtns != 0 || fabsf(jax) > 0.05f || fabsf(jay) > 0.05f) break;
-                }
-            }
-        }
-        if (s_xi_ok) {
-            g_real_gamepad_active = 1;
-            // Ensure native VT4 gamepad slot 0 is enabled if no Launcher config.txt ran
-            if (!g_xinput_pad_tbl_inited) {
-                g_xinput_pad_tbl_inited = 1;
-                *(uint8_t *)0x00835ee8 = 1;
-                uint32_t *pad_p1 = (uint32_t *)0x00820f38;
-                if (pad_p1[13] == 0xFFFFFFFFu) {
-                    memcpy(pad_p1, (const void *)0x00820db0, 21 * sizeof(uint32_t));
-                }
-                log_msg("[VT4-Mod] Gamepad P1 controller detected (xi=%d.%lu joy=%d) -> enabled native gamepad slot 0",
-                        s_last_xi_dll, (unsigned long)s_last_xi_user, s_last_joy_id);
-            }
-            touch_gamepad_notify_real_xinput(s_xi_ax, s_xi_ay, s_xi_btns, g_cfg_touch_hud);
         }
     }
+
+    if (g_xi_connected_count == 0 && g_joy_get_pos_ex) {
+        VT4_JOYINFOEX ji;
+        for (UINT jid = 0; jid < 2; jid++) {
+            memset(&ji, 0, sizeof(ji));
+            ji.dwSize = sizeof(ji);
+            ji.dwFlags = 0xFFu;
+            if (g_joy_get_pos_ex(jid, &ji) == 0) {
+                g_xi_conn[jid] = 1;
+                xinput_read_joy_state(&ji, &g_xi_ax[jid], &g_xi_ay[jid], &g_xi_btns[jid]);
+                g_xi_connected_count++;
+                g_xi_sole_pad = (int)jid;
+                if (!g_winmm_pad_logged) {
+                    g_winmm_pad_logged = 1;
+                    log_msg("[VT4-Mod] WinMM/DirectInput joystick active (id=%u)", jid);
+                }
+            }
+        }
+    }
+
+    /* Simulated 2nd pad for automated Local 2P regression testing (VT4_MP_TEST=1) */
+    if (is_mp_test_enabled() && !g_xi_conn[1]) {
+        g_xi_conn[1] = 1;
+        g_xi_connected_count++;
+        if (g_xi_connected_count == 1) g_xi_sole_pad = 1;
+        if (is_key_down(VK_NUMPAD4)) { g_xi_ax[1] = -1.0f; g_xi_btns[1] |= 0x0004; }
+        if (is_key_down(VK_NUMPAD6)) { g_xi_ax[1] =  1.0f; g_xi_btns[1] |= 0x0008; }
+        if (is_key_down(VK_NUMPAD8)) { g_xi_ay[1] = -1.0f; g_xi_btns[1] |= 0x0001; }
+        if (is_key_down(VK_NUMPAD2)) { g_xi_ay[1] =  1.0f; g_xi_btns[1] |= 0x0002; }
+        if (is_key_down(VK_NUMPAD0)) { g_xi_btns[1] |= 0x1000; }
+        if (is_key_down(VK_NUMPAD1)) { g_xi_btns[1] |= 0x4000; }
+    }
+
+    if (g_xi_connected_count > 0) {
+        g_real_gamepad_active = 1;
+        if (!g_xinput_pad_tbl_inited) {
+            g_xinput_pad_tbl_inited = 1;
+            *(uint8_t *)0x00835ee8 = 1;
+            uint32_t *pad_p1 = (uint32_t *)0x00820f38;
+            if (pad_p1[13] == 0xFFFFFFFFu) {
+                memcpy(pad_p1, (const void *)0x00820db0, 21 * sizeof(uint32_t));
+            }
+            log_msg("[VT4-Mod] Gamepad controller(s) detected: count=%d mask=[%u,%u,%u,%u]",
+                    g_xi_connected_count, g_xi_conn[0], g_xi_conn[1], g_xi_conn[2], g_xi_conn[3]);
+        }
+        int p0_pad = g_xi_conn[0] ? 0 : (g_xi_sole_pad >= 0 ? g_xi_sole_pad : 0);
+        if (g_xi_conn[p0_pad]) {
+            touch_gamepad_notify_real_xinput(g_xi_ax[p0_pad], g_xi_ay[p0_pad], g_xi_btns[p0_pad], g_cfg_touch_hud);
+        }
+    }
+}
+
+static int xinput_get_p1(float *out_ax, float *out_ay, WORD *out_btns) {
+    xinput_poll_all();
+    int pad_ok = 0;
+    float px = 0.0f, py = 0.0f;
+    WORD pb = 0;
+    if (g_xi_conn[0]) {
+        pad_ok = 1; px = g_xi_ax[0]; py = g_xi_ay[0]; pb = g_xi_btns[0];
+    } else if (g_xi_connected_count == 1 && g_xi_sole_pad >= 0 && !is_mp_test_enabled()) {
+        int u = g_xi_sole_pad;
+        pad_ok = 1; px = g_xi_ax[u]; py = g_xi_ay[u]; pb = g_xi_btns[u];
+    }
+
     float t_ax = 0.0f, t_ay = 0.0f;
     WORD  t_btns = 0;
     int   t_ok = touch_gamepad_get_p1(&t_ax, &t_ay, &t_btns);
 
-    if (out_ax) *out_ax = (t_ok && (fabsf(t_ax) > 0.05f || fabsf(t_ay) > 0.05f)) ? t_ax : s_xi_ax;
-    if (out_ay) *out_ay = (t_ok && (fabsf(t_ax) > 0.05f || fabsf(t_ay) > 0.05f)) ? t_ay : s_xi_ay;
-    if (out_btns) *out_btns = (WORD)(s_xi_btns | t_btns);
-    return (s_xi_ok || t_ok) ? 1 : 0;
+    if (out_ax) *out_ax = (t_ok && (fabsf(t_ax) > 0.05f || fabsf(t_ay) > 0.05f)) ? t_ax : px;
+    if (out_ay) *out_ay = (t_ok && (fabsf(t_ax) > 0.05f || fabsf(t_ay) > 0.05f)) ? t_ay : py;
+    if (out_btns) *out_btns = (WORD)(pb | t_btns);
+    return (pad_ok || t_ok) ? 1 : 0;
+}
+
+static int local_mp_get_user_input(int user, float *out_ax, float *out_ay, WORD *out_btns, int *out_kbd_ok) {
+    xinput_poll_all();
+    float ax = 0.0f, ay = 0.0f;
+    WORD  btns = 0;
+    int   pad_ok = 0;
+    int   kbd_ok = 0;
+
+    if (user == -1) {
+        kbd_ok = 1;
+        for (int u = 0; u < 4; u++) {
+            if (!g_xi_conn[u]) continue;
+            pad_ok = 1;
+            btns |= g_xi_btns[u];
+            if (fabsf(ax) < 0.05f && fabsf(g_xi_ax[u]) > 0.05f) ax = g_xi_ax[u];
+            if (fabsf(ay) < 0.05f && fabsf(g_xi_ay[u]) > 0.05f) ay = g_xi_ay[u];
+        }
+        float t_ax = 0.0f, t_ay = 0.0f;
+        WORD t_btns = 0;
+        if (touch_gamepad_get_p1(&t_ax, &t_ay, &t_btns)) {
+            pad_ok = 1;
+            btns |= t_btns;
+            if (fabsf(t_ax) > 0.05f || fabsf(t_ay) > 0.05f) { ax = t_ax; ay = t_ay; }
+        }
+    } else if (user == 0) {
+        kbd_ok = 1;
+        /* In FPPlayerEntry or active 2P+ match with 1 pad connected, reserve the sole pad for User 1
+           so Player 1 (Keyboard) and Player 2 (Gamepad) stay 100% independent. */
+        int reserve_sole_for_p2 = (g_xi_connected_count == 1 &&
+                                   (g_player_entry_frames > 0 || g_local_human_count >= 2));
+        if (g_xi_connected_count >= 2 && g_xi_conn[0]) {
+            pad_ok = 1; ax = g_xi_ax[0]; ay = g_xi_ay[0]; btns = g_xi_btns[0];
+        } else if (g_xi_connected_count == 1 && !reserve_sole_for_p2 && g_xi_sole_pad >= 0) {
+            int p = g_xi_sole_pad;
+            pad_ok = 1; ax = g_xi_ax[p]; ay = g_xi_ay[p]; btns = g_xi_btns[p];
+        }
+        float t_ax = 0.0f, t_ay = 0.0f;
+        WORD t_btns = 0;
+        if (touch_gamepad_get_p1(&t_ax, &t_ay, &t_btns)) {
+            pad_ok = 1;
+            btns |= t_btns;
+            if (fabsf(t_ax) > 0.05f || fabsf(t_ay) > 0.05f) { ax = t_ax; ay = t_ay; }
+        }
+    } else if (user == 1 && g_xi_connected_count == 1 && g_xi_sole_pad >= 0) {
+        int p = g_xi_sole_pad;
+        pad_ok = 1; ax = g_xi_ax[p]; ay = g_xi_ay[p]; btns = g_xi_btns[p];
+    } else if (user >= 1 && user < 4 && g_xi_conn[user]) {
+        pad_ok = 1; ax = g_xi_ax[user]; ay = g_xi_ay[user]; btns = g_xi_btns[user];
+    }
+
+    if (out_ax) *out_ax = ax;
+    if (out_ay) *out_ay = ay;
+    if (out_btns) *out_btns = btns;
+    if (out_kbd_ok) *out_kbd_ok = kbd_ok;
+    return pad_ok;
 }
 
 #define NUM_NETPLAY_ITEMS 7
@@ -2009,7 +2075,7 @@ static const ExtraPlayerDef g_extra_players[NUM_EXTRA_PLAYERS] = {
     { "HEW", "Lleyton Hewitt",        "Hewitt, Lleyton",       "Hewitt",      "Lleyton",     "L. Hewitt",      "L.HEWITT",      "AUS", "LG", "178", "77", 132, 1, 0, 1,  6,  6, 13,  5 }, // 44
     { "SAF", "Marat Safin",           "Safin, Marat",          "Safin",       "Marat",       "M. Safin",       "M.SAFIN",       "RUS", "LG", "193", "88", 119, 1, 0, 1,  4,  2,  3, 11 }, // 45
     { "TSO", "Jo-Wilfried Tsonga",    "Tsonga, Jo-Wilfried",   "Tsonga",      "Jo-Wilfried", "J.-W. Tsonga",   "J.W.TSONGA",    "FRA", "LG", "188", "91",  15, 1, 0, 1,  4,  6,  2,  6 }, // 46
-    { "FRR", "Juan Carlos Ferrero",   "Ferrero, Juan Carlos",  "Ferrero",     "Juan Carlos", "J.C. Ferrero",   "J.C.FERRERO",   "ESP", "LG", "183", "73",  44, 1, 0, 1,  1, 10, 10,  1 }, // 47
+    { "FRR", "Juan Carlos Ferrero",   "Ferrero, Juan Carlos",  "Ferrero",     "Juan Carlos", "J.C. Ferrero",   "J.C.FERRERO",   "ESP", "LG", "183", "73",  44, 1, 0, 1,  1,  2, 10,  1 }, // 47
     { "MOY", "Carlos Moya",           "Moya, Carlos",          "Moya",        "Carlos",      "C. Moya",        "C.MOYA",        "ESP", "LG", "191", "86",  44, 1, 0, 1,  7, 13,  4,  1 }, // 48
     { "FER", "David Ferrer",          "Ferrer, David",         "Ferrer",      "David",       "D. Ferrer",      "D.FERRER",      "ESP", "LG", "175", "73",  44, 1, 0, 1,  1,  9,  0,  1 }, // 49
     { "NAL", "David Nalbandian",      "Nalbandian, David",     "Nalbandian",  "David",       "D. Nalbandian",  "D.NALBANDIAN",  "ARG", "LG", "180", "79",  74, 1, 0, 1,  9, 13,  8,  4 }, // 50
@@ -2585,6 +2651,39 @@ static uint8_t __cdecl hk_PlayerDB_GetBackHand2H(int id) {
     return g_real_pdb_get_bh2 ? g_real_pdb_get_bh2(id) : 0;
 }
 
+static inline int resolve_custom_anim_proxy(int id) {
+    if (id >= 26 && id < 38) return (int)g_custom_anim_proxy[id - 26];
+    if (id >= 38 && id < MAX_ROSTER_PLAYERS) return (int)g_extra_players[id - 38].anim_proxy;
+    return id;
+}
+
+static inline int resolve_custom_playstyle_proxy(int id) {
+    if (id >= 26 && id < 38) return (int)g_custom_playstyle_proxy[id - 26];
+    if (id >= 38 && id < MAX_ROSTER_PLAYERS) return (int)g_extra_players[id - 38].playstyle_proxy;
+    return id;
+}
+
+typedef int (__thiscall *Player_GetCharId_t)(void *self);
+static int g_swing_build_orig_id = -1;
+
+static int __thiscall hk_SwingBuild_GetCharId(void *player_obj) {
+    int id = ((Player_GetCharId_t)0x00594ff0)(player_obj);
+    g_swing_build_orig_id = id;
+    return resolve_custom_anim_proxy(id);
+}
+
+static uint8_t __cdecl hk_SwingBuild_GetBackHand2H(int proxy_id) {
+    int orig = g_swing_build_orig_id;
+    g_swing_build_orig_id = -1;
+    int query_id = (orig >= 0 && orig < MAX_ROSTER_PLAYERS) ? orig : proxy_id;
+    return hk_PlayerDB_GetBackHand2H(query_id);
+}
+
+static int __thiscall hk_AI_GetCharIdProxy(void *player_obj) {
+    int id = ((Player_GetCharId_t)0x00594ff0)(player_obj);
+    return resolve_custom_playstyle_proxy(id);
+}
+
 static uint8_t __cdecl hk_PlayerDB_GetLefty(int id) {
     if (id >= 26 && id < 38) return g_custom_lefty[id - 26];
     if (id >= 38 && id < MAX_ROSTER_PLAYERS) return g_extra_players[id - 38].lefty;
@@ -2825,39 +2924,138 @@ static int check_roster_arrow_click(int mx, int my) {
     return 0;
 }
 
+typedef int (__thiscall *FPPlayerEntryBool_t)(void *self);
+static FPPlayerEntryBool_t g_real_pe_isready = NULL;
 static int s_entry_confirmed = 0;
+static int s_isready_entry_logged = 0;
+static int s_mp_entry_logged = 0;
+static int s_mp_finished_logged = 0;
+
+static int __thiscall hk_InputMgr_IsDeviceConnected(void *self, int user) {
+    (void)self;
+    xinput_poll_all();
+    int ret = 0;
+    if (user == 0) ret = 1;
+    else if (user >= 1 && user < 4) {
+        if (g_xi_connected_count == 1) ret = (user == 1) ? 1 : 0;
+        else if (g_xi_connected_count >= 2) ret = g_xi_conn[user] ? 1 : 0;
+    }
+    if (g_cfg_debug_log) {
+        static int s_dc_log = 0;
+        if (s_dc_log < 24) {
+            s_dc_log++;
+            log_msg("[VT4-Mod] IsDeviceConnected: user=%d -> ret=%d (xi=%d caller=%p)",
+                    user, ret, g_xi_connected_count, __builtin_return_address(0));
+        }
+    }
+    return ret;
+}
+
 static int __thiscall hk_FPPlayerEntry_IsReady(void *self) {
     if (!self) return 0;
-    static int s_isready_logged = 0;
     char *esi = *(char **)((char *)self + 0x1c);
-    if (s_isready_logged < 5) {
-        s_isready_logged++;
-        log_msg("[VT4-Mod] FPPlayerEntry::IsReady called #%d: self=%p esi=%p esi[0x18]=%d esi[0x10]=%d",
-                s_isready_logged, self, esi,
+    g_player_entry_frames = 20;
+    xinput_poll_all();
+
+    /* Sync connected pad flags (0x0082055c[0..3]) so VT4 shows all attached local devices */
+    uint8_t *pad_conn = (uint8_t *)0x0082055c;
+    pad_conn[0] = 1;
+    if (g_xi_connected_count == 1) {
+        pad_conn[1] = 1;
+        pad_conn[2] = 0;
+        pad_conn[3] = 0;
+    } else if (g_xi_connected_count >= 2) {
+        for (int u = 1; u < 4; u++) pad_conn[u] = g_xi_conn[u];
+    } else {
+        pad_conn[1] = 0;
+        pad_conn[2] = 0;
+        pad_conn[3] = 0;
+    }
+    if (!s_isready_entry_logged) {
+        s_isready_entry_logged = 1;
+        log_msg("[VT4-Mod] FPPlayerEntry::IsReady called: self=%p esi=%p esi[0x18]=%d esi[0x10]=%d",
+                self, esi,
                 (esi && (uintptr_t)esi > 0x10000) ? (int)esi[0x18] : -1,
                 (esi && (uintptr_t)esi > 0x10000) ? (int)esi[0x10] : -1);
     }
+    if (g_xi_connected_count >= 1 && !s_mp_entry_logged) {
+        s_mp_entry_logged = 1;
+        int max_h = (esi && (uintptr_t)esi > 0x10000) ? *(int *)(esi + 0x08) : -1;
+        log_msg("[VT4-Mod] FPPlayerEntry LocalMP active: xi_count=%d pad_conn=[%u,%u,%u,%u] max_humans=%d",
+                g_xi_connected_count, pad_conn[0], pad_conn[1], pad_conn[2], pad_conn[3], max_h);
+    }
+
     WORD xb = 0;
     xinput_get_p1(NULL, NULL, &xb);
-    if (is_key_down(VK_RETURN) || is_key_down(VK_SPACE) || is_key_down('C') || ((xb & (0x1000 | 0x0010)) != 0)) {
-        s_entry_confirmed = 1;
-        log_msg("[VT4-Mod] Player confirmed position on court -> advancing to character select!");
-    }
-    if (esi && (uintptr_t)esi > 0x10000) {
-        if (s_entry_confirmed || esi[0x18] != 0) {
-            apply_exhibition_rule_preset();
-            if (*(int *)(esi + 0x30) < 1) {
-                *(int *)(esi + 0x30) = 2;
-                *(int *)(esi + 0x34) = 0;
-                *(uint8_t *)(esi + 0x61) = 0;
-                log_msg("[VT4-Mod] FPPlayerEntry::IsReady assigned Human P1 (state=2, user=0, cpu=0) esi=%p", esi);
+
+    if (g_xi_connected_count == 0) {
+        /* Solo keyboard mode: instant confirm cleanly */
+        if (is_key_down(VK_RETURN) || is_key_down(VK_SPACE) || is_key_down('C') || ((xb & (0x1000 | 0x0010)) != 0)) {
+            s_entry_confirmed = 1;
+            log_msg("[VT4-Mod] Player confirmed position on court -> advancing to character select!");
+        }
+        g_local_human_count = 1;
+        g_local_slot_user[0] = 0;
+        g_local_slot_user[1] = -1;
+        g_local_slot_user[2] = -1;
+        g_local_slot_user[3] = -1;
+        if (esi && (uintptr_t)esi > 0x10000) {
+            if (s_entry_confirmed || esi[0x18] != 0) {
+                apply_exhibition_rule_preset();
+                if (*(int *)(esi + 0x30) < 1) {
+                    *(int *)(esi + 0x30) = 2;
+                    *(int *)(esi + 0x34) = 0;
+                    *(uint8_t *)(esi + 0x61) = 0;
+                    log_msg("[VT4-Mod] FPPlayerEntry::IsReady assigned Human P1 (state=2, user=0, cpu=0) esi=%p", esi);
+                }
+                return 1;
             }
+        } else if (s_entry_confirmed) {
             return 1;
         }
-    } else if (s_entry_confirmed) {
-        return 1;
+        return 0;
     }
-    return 0;
+
+    /* Multi-device PC mode: defer strictly to VT4's native FPPlayerEntry state machine */
+    return g_real_pe_isready
+         ? g_real_pe_isready(self)
+         : ((esi && (uintptr_t)esi > 0x10000 && esi[0x18] != 0 && esi[0x10] == 0) ? 1 : 0);
+}
+
+static int __thiscall hk_FPPlayerEntry_IsFinished(void *self) {
+    if (!self) return 0;
+    char *esi = *(char **)((char *)self + 0x1c);
+    if (!esi || (uintptr_t)esi <= 0x10000) return 0;
+    int finished = (*(int *)(esi + 0x1c) == 3) ? 1 : 0;
+    if (!finished) {
+        s_mp_finished_logged = 0;
+        return 0;
+    }
+    if (!s_mp_finished_logged) {
+        s_mp_finished_logged = 1;
+        for (int i = 0; i < 4; i++) g_local_slot_user[i] = -1;
+        int confirmed_humans = 0;
+        for (int u = 0; u < 4; u++) {
+            char *sl = esi + u * 0x44;
+            int st = *(int *)(sl + 0x30);
+            int cslot = *(int *)(sl + 0x34);
+            uint8_t cpu = *(uint8_t *)(sl + 0x61);
+            if (!cpu && st >= 2) {
+                if (cslot >= 0 && cslot < 4) {
+                    g_local_slot_user[cslot] = u;
+                } else if (confirmed_humans < 4) {
+                    g_local_slot_user[confirmed_humans] = u;
+                }
+                confirmed_humans++;
+            }
+        }
+        g_local_human_count = (confirmed_humans > 0) ? confirmed_humans : 1;
+        apply_exhibition_rule_preset();
+        log_msg("[VT4-Mod] LocalMP ready: %d human(s) (users=[%d,%d,%d,%d], max=%d)",
+                g_local_human_count, g_local_slot_user[0], g_local_slot_user[1],
+                g_local_slot_user[2], g_local_slot_user[3], *(int *)(esi + 0x08));
+    }
+    return 1;
 }
 
 typedef void (__thiscall *FPCharaSelect_Update_t)(void *self);
@@ -2868,6 +3066,9 @@ static int g_cs_p_slots[2] = { -1, -1 };
 static void __thiscall hk_FPCharaSelect_Update(void *self) {
     if (!self) return;
     s_entry_confirmed = 0;
+    s_isready_entry_logged = 0;
+    s_mp_entry_logged = 0;
+    s_mp_finished_logged = 0;
     g_pCharaSelect = self;
     g_chara_select_frames = 30;
     g_chara_select_ticks++;
@@ -4290,6 +4491,40 @@ static void render_netplay_menu(void *dev) {
     ensure_d3d9_device_hooks(dev);
 }
 
+static void render_player_entry_hud(void *dev) {
+    if (g_player_entry_frames <= 0 || g_xi_connected_count < 1 || g_menu_visible || g_netplay_menu_visible) return;
+    if (!dev || !*(void ***)dev) return;
+    init_menu_fonts(dev);
+    if (!g_pFont || !g_pSprite) return;
+
+    float sx = (float)g_cfg_width / 1280.0f;
+    float sy = (float)g_cfg_height / 720.0f;
+    if (!begin_overlay_state(dev)) return;
+
+    float bx1 = 140.0f * sx, bx2 = 1140.0f * sx;
+    float by1 = 656.0f * sy, by2 = 696.0f * sy;
+    draw_screen_quad(dev, bx1, by1, bx2, by2, 0xD80A1220);
+    draw_screen_quad(dev, bx1, by1, bx2, by1 + 2.0f * sy, 0xFF00E5FF);
+
+    typedef HRESULT (__stdcall *SpriteBegin_t)(void *, DWORD);
+    typedef HRESULT (__stdcall *SpriteEnd_t)(void *);
+    void **sv = *(void ***)g_pSprite;
+    SpriteBegin_t sp_begin = (SpriteBegin_t)sv[8];
+    SpriteEnd_t sp_end = (SpriteEnd_t)sv[11];
+    if (sp_begin && SUCCEEDED(sp_begin(g_pSprite, 16))) {
+        char msg[160];
+        int devs = g_xi_connected_count + 1;
+        if (devs > 4) devs = 4;
+        snprintf(msg, sizeof(msg),
+                 "LOCAL MP (%d disp.):  P2-P4: Pulsa A / Enter para Unirse  |  Arriba/Abajo = Lado  |  A / Enter = Confirmar",
+                 devs);
+        RECT r = { (LONG)(bx1 + 12.0f * sx), (LONG)by1, (LONG)(bx2 - 12.0f * sx), (LONG)by2 };
+        draw_font_text(g_pFont, msg, &r, 0xFFEAF2FF, 1);
+        if (sp_end) sp_end(g_pSprite);
+    }
+    end_overlay_state(dev);
+}
+
 static HRESULT __stdcall hk_EndScene(void *dev) {
     static int s_es_hud_logged = 0;
     if (g_menu_visible && !s_es_hud_logged) {
@@ -4305,10 +4540,12 @@ static HRESULT __stdcall hk_EndScene(void *dev) {
                          g_present_calls <= g_ee_live_match_present_frame + 4 &&
                          *(uint8_t *)0x008232f6 == 0 &&
                          *(int *)0x008232f0 == 0);
+        int touch_vis_now = touch_gamepad_should_show(g_cfg_touch_hud);
         render_broadcast_tv_hud(dev, bhud_live, g_cfg_broadcast_hud,
-                                g_menu_visible, g_netplay_menu_visible, g_ee1_fury_active,
-                                g_vp_p1_id, g_vp_p2_id,
+                                g_menu_visible, g_netplay_menu_visible, touch_vis_now,
+                                g_ee1_fury_active, g_vp_p1_id, g_vp_p2_id,
                                 hud_s, hud_s);
+        render_player_entry_hud(dev);
         render_roster_pagination_hud(dev);
         render_settings_hud(dev);
         render_netplay_hud(dev);
@@ -4595,10 +4832,17 @@ static HRESULT __stdcall hk_CreateDevice(void *self, UINT adapter, DWORD devtype
         { 0x20, 22 }, // Software, D3DFMT_X8R8G8B8
     };
 
+    uint32_t ms_cands[3];
+    int n_ms = 0;
+    ms_cands[n_ms++] = g_cfg_antialiasing;
+    if (g_cfg_antialiasing > 2u) ms_cands[n_ms++] = 2u;
+    if (g_cfg_antialiasing > 0u) ms_cands[n_ms++] = 0u;
+
     HRESULT hr = -1;
-    for (int ms_pass = 0; ms_pass < 2 && hr < 0; ms_pass++) {
+    for (int ms_pass = 0; ms_pass < n_ms && hr < 0; ms_pass++) {
+        uint32_t try_ms = ms_cands[ms_pass];
         if (pp) {
-            pp->MultiSampleType = (ms_pass == 0) ? g_cfg_antialiasing : 0;
+            pp->MultiSampleType = try_ms;
             pp->MultiSampleQuality = 0;
         }
         for (size_t i = 0; i < sizeof(configs)/sizeof(configs[0]); i++) {
@@ -4611,6 +4855,11 @@ static HRESULT __stdcall hk_CreateDevice(void *self, UINT adapter, DWORD devtype
                     pp ? pp->MultiSampleType : 0,
                     (unsigned long)hr, ppdev ? *ppdev : NULL);
             if (hr >= 0 && ppdev && *ppdev) {
+                if (pp && g_cfg_antialiasing != pp->MultiSampleType) {
+                    log_msg("[VT4-Mod] MSAA fallback applied: %u -> %u", g_cfg_antialiasing, pp->MultiSampleType);
+                    g_cfg_antialiasing = pp->MultiSampleType;
+                    sync_menu_indices_from_cfg();
+                }
                 log_msg("[VT4-Mod] CreateDevice SUCCESS on attempt %u (MSAA=%u)! Device: %p",
                         (unsigned)i, pp ? pp->MultiSampleType : 0, *ppdev);
                 break;
@@ -4991,6 +5240,16 @@ static void __fastcall hk_AdvMode_Update(void *self) {
 
 static void __fastcall hk_MainMenu_Update(void *self) {
     g_option_mode_active = 0;
+    g_player_entry_frames = 0;
+    s_entry_confirmed = 0;
+    s_isready_entry_logged = 0;
+    s_mp_entry_logged = 0;
+    s_mp_finished_logged = 0;
+    g_local_human_count = 1;
+    g_local_slot_user[0] = 0;
+    g_local_slot_user[1] = -1;
+    g_local_slot_user[2] = -1;
+    g_local_slot_user[3] = -1;
     static uint32_t last_log = 0;
     static uint32_t last_state = 999;
     uint32_t *pState = (uint32_t *)((char *)self + 0xe98);
@@ -5870,63 +6129,129 @@ static void __thiscall hk_CommitInput_482e10(void *self, int slot, const uint8_t
     if (g_real_commit_input_482e10) g_real_commit_input_482e10(self, slot, pkt);
 }
 
-static int get_p1_player_state(void) {
-    void *p1 = np_get_player_by_slot(0);
-    if (!bhud_is_readable(p1, 0x250)) return -1;
-    return *(const int *)((const char *)p1 + 0x248);
+static int is_input_test_enabled(void) {
+    static int s_init = 0;
+    static int s_on = 0;
+    if (!s_init) {
+        s_init = 1;
+        char ibuf[16];
+        if (GetEnvironmentVariableA("VT4_INPUT_TEST", ibuf, sizeof(ibuf)) > 0 && ibuf[0] == '1') {
+            s_on = 1;
+        }
+    }
+    return s_on;
 }
 
-static void sample_p1_override_input(uint8_t *out3) {
-    if (!out3 || g_menu_visible || g_netplay_menu_visible) return;
-    static uint32_t s_p1_tick = 0xFFFFFFFFu;
-    static uint8_t  s_p1_prev_mask = 0;
-    static uint8_t  s_p1_cur_mask = 0;
-    static uint8_t  s_buf_mask = 0;
-    static int      s_buf_ticks = 0;
+static void read_p1_state_fields(int *out_st, int *out_ctrl, int *out_q) {
+    int st = -1, ctrl = -1, q = -1;
+    void *p1 = np_get_player_by_slot(0);
+    if (bhud_is_readable(p1, 0x294)) {
+        ctrl = *(const int *)((const char *)p1 + 0x244);
+        st   = *(const int *)((const char *)p1 + 0x248);
+        q    = *(const int *)((const char *)p1 + 0x28c);
+    }
+    if (out_st) *out_st = st;
+    if (out_ctrl) *out_ctrl = ctrl;
+    if (out_q) *out_q = q;
+}
+
+typedef int (__thiscall *TryStartSwingFn_t)(void *stroke_mgr, const float *p_pos, const float *move_vec, void *ball, int shot_kind, uint32_t flag);
+static int __thiscall hk_TryStartSwing_539ec6(void *stroke_mgr, const float *p_pos, const float *move_vec, void *ball, int shot_kind, uint32_t flag) {
+    int ret = ((TryStartSwingFn_t)0x0053f840)(stroke_mgr, p_pos, move_vec, ball, shot_kind, flag);
+    void *p1 = np_get_player_by_slot(0);
+    if ((g_cfg_debug_log || is_input_test_enabled()) && p1 && (char *)stroke_mgr == (char *)p1 + 0x284) {
+        static uint32_t s_swing_logs = 0;
+        if (s_swing_logs < 200u) {
+            s_swing_logs++;
+            int st = -1, ctrl = -1, q = -1;
+            read_p1_state_fields(&st, &ctrl, &q);
+            float px  = bhud_is_readable(p_pos, 12) ? p_pos[0] : 0.0f;
+            float pz  = bhud_is_readable(p_pos, 12) ? p_pos[2] : 0.0f;
+            float mvx = bhud_is_readable(move_vec, 12) ? move_vec[0] : 0.0f;
+            float mvz = bhud_is_readable(move_vec, 12) ? move_vec[2] : 0.0f;
+            log_msg("[VT4-SwingDiag] tick=%u p1=%d st=%d ctrl=%d q=%d kind=%d flag=%u ret=%d pos=(%.1f,%.1f) mv=(%.2f,%.2f)",
+                    current_input_tick() + 1u, g_vp_p1_id, st, ctrl, q, shot_kind, flag, ret,
+                    px, pz, mvx, mvz);
+        }
+    }
+    return ret;
+}
+
+static void sample_local_slot_input(int slot, uint8_t *out3) {
+    if (!out3 || slot < 0 || slot >= 4 || g_menu_visible || g_netplay_menu_visible) return;
+    void *pl = np_get_player_by_slot(slot);
+    int pl_st = -1, ctrl_mode = -1, queued = -1, uid = 0;
+    if (bhud_is_readable(pl, 0x294)) {
+        uid       = *(const int *)((const char *)pl + 0x04);
+        ctrl_mode = *(const int *)((const char *)pl + 0x244);
+        pl_st     = *(const int *)((const char *)pl + 0x248);
+        queued    = *(const int *)((const char *)pl + 0x28c);
+    } else if (slot != 0) {
+        return;
+    }
+    if (ctrl_mode != 1) {
+        if (slot != 0) return;
+    }
+    if (uid < 0 || uid >= 4) {
+        uid = (g_local_slot_user[slot] >= 0) ? g_local_slot_user[slot] : slot;
+    }
+
+    static uint32_t s_sl_tick[4] = { 0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu };
+    static uint8_t  s_sl_prev_mask[4] = {0};
+    static uint8_t  s_sl_cur_mask[4] = {0};
+    static uint8_t  s_buf_mask[4] = {0};
+    static int      s_buf_ticks[4] = {0};
+    uint8_t raw_b = out3[2];
 
     WORD xbtns = 0;
-    xinput_get_p1(NULL, NULL, &xbtns);
+    int kbd_ok = 0;
+    local_mp_get_user_input(uid, NULL, NULL, &xbtns, &kbd_ok);
 
     uint32_t cur_t = current_input_tick() + 1u;
     uint8_t rising = 0;
-    if (s_p1_tick != cur_t) {
-        s_p1_tick = cur_t;
-        s_p1_prev_mask = s_p1_cur_mask;
+    if (s_sl_tick[slot] != cur_t) {
+        s_sl_tick[slot] = cur_t;
+        s_sl_prev_mask[slot] = s_sl_cur_mask[slot];
         uint8_t m = 0;
-        if (is_key_down('Z') || is_key_down('J') || is_key_down(VK_RETURN) || (xbtns & 0x1000)) m |= 1u; // Topspin / A
-        if (is_key_down('X') || is_key_down('L') || (xbtns & 0x4000))                           m |= 2u; // Slice   / X
-        if (is_key_down('C') || is_key_down('K') || (xbtns & 0x2000))                           m |= 4u; // Lob     / B
-        if (is_key_down('V') || is_key_down('I') || (xbtns & 0x8000))                           m |= 8u; // Dropshot/ Y
+        if (kbd_ok) {
+            if (is_key_down('Z') || is_key_down('J') || is_key_down(VK_RETURN)) m |= 1u;
+            if (is_key_down('X') || is_key_down('L'))                           m |= 2u;
+            if (is_key_down('C') || is_key_down('K'))                           m |= 4u;
+            if (is_key_down('V') || is_key_down('I'))                           m |= 8u;
+        }
+        if (xbtns & 0x1000) m |= 1u; // Topspin / A
+        if (xbtns & 0x4000) m |= 2u; // Slice   / X
+        if (xbtns & 0x2000) m |= 4u; // Lob     / B
+        if (xbtns & 0x8000) m |= 8u; // Dropshot/ Y
         {
-            uint8_t sega_b = out3[2];
+            uint8_t sega_b = raw_b;
             if (sega_b & 0x10u)      m |= 2u; /* Slice */
             else if (sega_b & 0x01u) m |= 1u; /* Topspin */
             if (sega_b & 0x02u)      m |= 4u; /* Lob */
             if (sega_b & 0x04u)      m |= 8u; /* Dropshot */
         }
-        s_p1_cur_mask = m;
-        rising = (uint8_t)(s_p1_cur_mask & ~s_p1_prev_mask);
+        s_sl_cur_mask[slot] = m;
+        rising = (uint8_t)(s_sl_cur_mask[slot] & ~s_sl_prev_mask[slot]);
         if (rising) {
-            s_buf_mask = rising;
-            s_buf_ticks = 20;
-        } else if (s_buf_ticks > 0) {
-            s_buf_ticks--;
-            if (s_buf_ticks == 0) s_buf_mask = 0;
+            s_buf_mask[slot] = rising;
+            s_buf_ticks[slot] = 20;
+        } else if (s_buf_ticks[slot] > 0) {
+            s_buf_ticks[slot]--;
+            if (s_buf_ticks[slot] == 0) s_buf_mask[slot] = 0;
         }
     } else {
-        rising = (uint8_t)(s_p1_cur_mask & ~s_p1_prev_mask);
+        rising = (uint8_t)(s_sl_cur_mask[slot] & ~s_sl_prev_mask[slot]);
     }
 
     uint8_t sega_edge_only = *(const uint8_t *)0x008232d1;
-    int p1_state = get_p1_player_state();
     uint8_t emit = rising;
-    if (p1_state == 2 || p1_state == 3 || p1_state == 10 || p1_state == 11) {
-        s_buf_ticks = 0;
-        s_buf_mask = 0;
+    if (pl_st == 2 || pl_st == 3 || pl_st == 10 || pl_st == 11) {
+        s_buf_ticks[slot] = 0;
+        s_buf_mask[slot] = 0;
     } else {
-        emit = (uint8_t)(rising | s_p1_cur_mask);
-        if (!emit && s_buf_ticks > 0) {
-            emit = s_buf_mask;
+        emit = (uint8_t)(rising | s_sl_cur_mask[slot]);
+        if (!emit && s_buf_ticks[slot] > 0) {
+            emit = s_buf_mask[slot];
         }
     }
 
@@ -5934,32 +6259,34 @@ static void sample_p1_override_input(uint8_t *out3) {
     if (emit & 2u) out3[2] |= 0x11u;
     if (emit & 4u) out3[2] |= 0x02u;
     if (emit & 8u) out3[2] |= 0x04u;
-    if (s_p1_cur_mask & 0x0Fu) out3[2] |= 0x08u;
+    if (s_sl_cur_mask[slot] & 0x0Fu) out3[2] |= 0x08u;
 
-    static int s_itest_init = 0;
-    static int s_itest_on = 0;
     static int s_itest_cnt = 0;
     static uint32_t s_idiag_cnt = 0;
-    if (!s_itest_init) {
-        s_itest_init = 1;
-        char ibuf[16];
-        if (GetEnvironmentVariableA("VT4_INPUT_TEST", ibuf, sizeof(ibuf)) > 0 && ibuf[0] == '1') {
-            s_itest_on = 1;
-        }
-    }
-    if (g_cfg_perf_profile == 2 && g_live_match_frame != 0 && s_idiag_cnt < 16u &&
-        (xbtns != 0 || (out3[2] & 0x17u) || emit != 0)) {
+    static int s_prev_logged_st = -1;
+    int st_trans = (slot == 0 && pl_st != s_prev_logged_st && pl_st >= 4 && pl_st <= 11);
+    if (slot == 0) s_prev_logged_st = pl_st;
+    if ((g_cfg_debug_log || is_input_test_enabled()) &&
+        pl_st >= 1 && pl_st <= 11 && s_idiag_cnt < 80u &&
+        (rising != 0 || (raw_b & 0x17u) != 0 || st_trans)) {
+        int fg_ok = (g_game_hwnd != NULL && GetForegroundWindow() == g_game_hwnd) ? 1 : 0;
+        unsigned kd = (g_keys_down['Z'] ? 1u : 0u) |
+                      (g_keys_down['X'] ? 2u : 0u) |
+                      (g_keys_down['C'] ? 4u : 0u) |
+                      (g_keys_down['V'] ? 8u : 0u);
         s_idiag_cnt++;
-        log_msg("[VT4-InputDiag] tick=%u p1=%d st=%d edge=%u xb=0x%04x dx=%d dy=%d btns=0x%02x mask=0x%x->0x%x emit=0x%x buf=%d",
-                cur_t, g_vp_p1_id, p1_state, (unsigned)sega_edge_only, (unsigned)xbtns,
-                (int)(int8_t)out3[0], (int)(int8_t)out3[1], (unsigned)out3[2],
-                (unsigned)s_p1_prev_mask, (unsigned)s_p1_cur_mask, (unsigned)emit, s_buf_ticks);
+        log_msg("[VT4-InputDiag] tick=%u slot=%d uid=%d p1=%d st=%d ctrl=%d q=%d edge=%u raw=0x%02x out=0x%02x dx=%d dy=%d xb=0x%04x m=%x->%x emit=%x buf=%d fg=%d kd=%x",
+                cur_t, slot, uid, g_vp_p1_id, pl_st, ctrl_mode, queued, (unsigned)sega_edge_only,
+                (unsigned)raw_b, (unsigned)out3[2],
+                (int)(int8_t)out3[0], (int)(int8_t)out3[1], (unsigned)xbtns,
+                (unsigned)s_sl_prev_mask[slot], (unsigned)s_sl_cur_mask[slot], (unsigned)emit, s_buf_ticks[slot],
+                fg_ok, kd);
     }
-    if (s_itest_on && s_itest_cnt < 80 && (out3[0] || out3[1] || (out3[2] & 0x1Fu))) {
+    if (is_input_test_enabled() && slot == 0 && s_itest_cnt < 400 && (out3[0] || out3[1] || (out3[2] & 0x1Fu))) {
         s_itest_cnt++;
         log_msg("[VT4-InputTest] tick=%u st=%d dx=%d dy=%d btns=0x%02x mask=0x%x->0x%x emit=0x%x buf=%d",
-                cur_t, p1_state, (int)(int8_t)out3[0], (int)(int8_t)out3[1], (unsigned)out3[2],
-                (unsigned)s_p1_prev_mask, (unsigned)s_p1_cur_mask, (unsigned)emit, s_buf_ticks);
+                cur_t, pl_st, (int)(int8_t)out3[0], (int)(int8_t)out3[1], (unsigned)out3[2],
+                (unsigned)s_sl_prev_mask[slot], (unsigned)s_sl_cur_mask[slot], (unsigned)emit, s_buf_ticks[slot]);
     }
 }
 
@@ -5977,8 +6304,8 @@ static uint8_t *__thiscall hk_SamplePlayerInput_483190(void *self, uint8_t *out3
         return out3;
     }
     uint8_t *res = g_real_sample_input_483190 ? g_real_sample_input_483190(self, out3, slot, cam_rot) : out3;
-    if (slot == 0 && res) {
-        sample_p1_override_input(res);
+    if (slot >= 0 && slot < 4 && res) {
+        sample_local_slot_input(slot, res);
     }
     return res;
 }
@@ -5986,7 +6313,7 @@ static uint8_t *__thiscall hk_SamplePlayerInput_483190(void *self, uint8_t *out3
 static uint8_t *__thiscall np_sample_local_p1_483190(void *self, uint8_t *out3, int slot, uint8_t cam_rot) {
     uint8_t *res = g_real_sample_input_483190 ? g_real_sample_input_483190(self, out3, slot, cam_rot) : out3;
     if (slot == 0 && res) {
-        sample_p1_override_input(res);
+        sample_local_slot_input(0, res);
     }
     return res;
 }
@@ -6008,24 +6335,24 @@ static void __thiscall hk_MatchInputUpdate_481a60(void *match_self) {
 }
 
 static void __thiscall hk_LiveMatchTracker_4803e0(void *self) {
-    if (self &&
-        *(uint8_t *)((char *)self + 0x134) == 1 &&
-        *(int *)((char *)self + 0x78) == 2 &&
-        *(uint8_t *)0x008232f6 == 0 &&
-        *(int *)0x008232f0 == 0) {
-        g_np_match_input_mgr = (char *)self + 0x60;
-        if (g_live_match_frame == 0 || g_present_calls > g_live_match_frame + 120) {
-            log_msg("[VT4-Mod] LiveMatch ready at frame %u", g_present_calls);
-            bhud_reset_match_telemetry();
-            if (g_vp_p1_id >= 0) {
-                vp_on_match_start(g_vp_p1_id, g_vp_p2_id);
+    if (self && *(uint8_t *)((char *)self + 0x134) == 1) {
+        if (*(const int *)((const char *)self + 0x78) == 2 &&
+            *(uint8_t *)0x008232f6 == 0 &&
+            *(int *)0x008232f0 == 0) {
+            g_np_match_input_mgr = (char *)self + 0x60;
+            if (g_live_match_frame == 0 || g_present_calls > g_live_match_frame + 120) {
+                log_msg("[VT4-Mod] LiveMatch ready at frame %u", g_present_calls);
+                bhud_reset_match_telemetry();
+                if (g_vp_p1_id >= 0) {
+                    vp_on_match_start(g_vp_p1_id, g_vp_p2_id);
+                }
+                netplay_on_live_match_ready(self, g_vp_p1_id, g_vp_p2_id);
             }
-            netplay_on_live_match_ready(self, g_vp_p1_id, g_vp_p2_id);
+            g_live_match_frame = g_present_calls;
+            perf_bench_on_live_match_ready();
+            ee_on_live_match_tick(self);
+            bhud_update_live_score(self, g_cfg_debug_log);
         }
-        g_live_match_frame = g_present_calls;
-        perf_bench_on_live_match_ready();
-        ee_on_live_match_tick(self);
-        bhud_update_live_score(self, g_cfg_debug_log);
     }
     typedef void (__thiscall *Orig_t)(void *);
     ((Orig_t)0x004803e0)(self);
@@ -6386,30 +6713,33 @@ static int __thiscall hk_ActionDecide(void *self) { return hk_CheckAction_62d830
 // ----------------------------------------------------------------------------
 typedef uint8_t (__thiscall *MenuInputFn_t)(void *self, int user);
 
-static uint32_t g_nav_last_frame[6] = {0};
-static int      g_nav_val[6] = {0};
+static uint32_t g_nav_last_frame[5][6] = {{0}};
+static int      g_nav_val[5][6] = {{0}};
 
-static inline int eval_nav_key(int slot, int active, uint32_t delay, uint32_t rate) {
+static inline int eval_nav_key_user(int user, int slot, int active, uint32_t delay, uint32_t rate) {
+    int ui = (user >= 0 && user < 4) ? user : 4;
     uint32_t nav_tick = (g_chara_select_frames > 0 && !g_menu_visible && !g_netplay_menu_visible) ? (0x80000000u | g_chara_select_ticks) : (current_input_tick() + 1u);
-    if (g_nav_last_frame[slot] != nav_tick) {
-        g_nav_last_frame[slot] = nav_tick;
+    if (g_nav_last_frame[ui][slot] != nav_tick) {
+        g_nav_last_frame[ui][slot] = nav_tick;
         if (active) {
-            g_nav_hold[slot]++;
-            if (g_nav_hold[slot] == 1) {
-                g_nav_val[slot] = 1;
-            } else if (g_nav_hold[slot] > delay && ((g_nav_hold[slot] - delay) % rate) == 0) {
-                g_nav_val[slot] = 1;
+            g_nav_hold[ui][slot]++;
+            if (g_nav_hold[ui][slot] == 1) {
+                g_nav_val[ui][slot] = 1;
+            } else if (g_nav_hold[ui][slot] > delay && ((g_nav_hold[ui][slot] - delay) % rate) == 0) {
+                g_nav_val[ui][slot] = 1;
             } else {
-                g_nav_val[slot] = 0;
+                g_nav_val[ui][slot] = 0;
             }
         } else {
-            g_nav_hold[slot] = 0;
-            g_nav_val[slot] = 0;
+            g_nav_hold[ui][slot] = 0;
+            g_nav_val[ui][slot] = 0;
         }
     }
-    // Return frame-persistent value so all callers within the same frame
-    // (e.g. 3D carousel cylinder and 2D description subtask) receive identical input
-    return g_nav_val[slot];
+    return g_nav_val[ui][slot];
+}
+
+static inline int eval_nav_key(int slot, int active, uint32_t delay, uint32_t rate) {
+    return eval_nav_key_user(0, slot, active, delay, rate);
 }
 
 static inline int original_menu_input_offset(void *self, int user, int offset) {
@@ -6433,13 +6763,14 @@ static inline int original_menu_input_offset(void *self, int user, int offset) {
 // 0x00455180: Menu / Slider Left
 static int __thiscall hk_MenuInput_Left(void *self, int user) {
     if (g_menu_visible || g_netplay_menu_visible) return 0;
-    float ax = 0.0f; WORD xb = 0;
-    xinput_get_p1(&ax, NULL, &xb);
-    int kbd_active = is_key_down(VK_LEFT) || is_key_down('A');
-    int xi_active  = (xb & 0x0004) || (ax < -0.5f);
+    float ax = 0.0f; WORD xb = 0; int kbd_ok = 0;
+    int xi_ok = local_mp_get_user_input(user, &ax, NULL, &xb, &kbd_ok);
+    if (!kbd_ok && !xi_ok) return 0;
+    int kbd_active = kbd_ok && (is_key_down(VK_LEFT) || is_key_down('A'));
+    int xi_active  = xi_ok && ((xb & 0x0004) || (ax < -0.5f));
     int active     = kbd_active || xi_active;
     if (active) {
-        if (eval_nav_key(0, 1, 14, 4)) {
+        if (eval_nav_key_user(user, 0, 1, 14, 4)) {
             if (g_present_calls < 600) {
                 log_msg("[VT4-Mod] Menu Left triggered at frame %u (user=%d)", g_present_calls, user);
             }
@@ -6447,20 +6778,22 @@ static int __thiscall hk_MenuInput_Left(void *self, int user) {
         }
         return 0;
     }
-    eval_nav_key(0, 0, 14, 4);
+    eval_nav_key_user(user, 0, 0, 14, 4);
+    if (!kbd_ok && g_xi_connected_count >= 1) return 0;
     return original_menu_input_offset(self, user, 0x08);
 }
 
 // 0x004551E0: Menu / Slider Right
 static int __thiscall hk_MenuInput_Right(void *self, int user) {
     if (g_menu_visible || g_netplay_menu_visible) return 0;
-    float ax = 0.0f; WORD xb = 0;
-    xinput_get_p1(&ax, NULL, &xb);
-    int kbd_active = is_key_down(VK_RIGHT) || is_key_down('D');
-    int xi_active  = (xb & 0x0008) || (ax > 0.5f);
+    float ax = 0.0f; WORD xb = 0; int kbd_ok = 0;
+    int xi_ok = local_mp_get_user_input(user, &ax, NULL, &xb, &kbd_ok);
+    if (!kbd_ok && !xi_ok) return 0;
+    int kbd_active = kbd_ok && (is_key_down(VK_RIGHT) || is_key_down('D'));
+    int xi_active  = xi_ok && ((xb & 0x0008) || (ax > 0.5f));
     int active     = kbd_active || xi_active;
     if (active) {
-        if (eval_nav_key(1, 1, 14, 4)) {
+        if (eval_nav_key_user(user, 1, 1, 14, 4)) {
             if (g_present_calls < 600) {
                 log_msg("[VT4-Mod] Menu Right triggered at frame %u (user=%d)", g_present_calls, user);
             }
@@ -6468,49 +6801,60 @@ static int __thiscall hk_MenuInput_Right(void *self, int user) {
         }
         return 0;
     }
-    eval_nav_key(1, 0, 14, 4);
+    eval_nav_key_user(user, 1, 0, 14, 4);
+    if (!kbd_ok && g_xi_connected_count >= 1) return 0;
     return original_menu_input_offset(self, user, 0x28);
 }
 
 // 0x00455240: Menu Up
 static int __thiscall hk_MenuInput_Up(void *self, int user) {
     if (g_menu_visible || g_netplay_menu_visible) return 0;
-    float ay = 0.0f; WORD xb = 0;
-    xinput_get_p1(NULL, &ay, &xb);
-    int kbd_active = is_key_down(VK_UP) || is_key_down('W');
-    int xi_active  = (xb & 0x0001) || (ay < -0.5f);
+    float ay = 0.0f; WORD xb = 0; int kbd_ok = 0;
+    int xi_ok = local_mp_get_user_input(user, NULL, &ay, &xb, &kbd_ok);
+    if (!kbd_ok && !xi_ok) return 0;
+    int kbd_active = kbd_ok && (is_key_down(VK_UP) || is_key_down('W'));
+    int xi_active  = xi_ok && ((xb & 0x0001) || (ay < -0.5f));
     int active     = kbd_active || xi_active;
     if (active) {
-        if (eval_nav_key(2, 1, 18, 6)) {
-            if (g_present_calls < 600) {
-                log_msg("[VT4-Mod] Menu Up triggered at frame %u (user=%d)", g_present_calls, user);
+        if (eval_nav_key_user(user, 2, 1, 18, 6)) {
+            static int s_dbg_up = 0;
+            if (g_present_calls < 600 || (g_cfg_debug_log && s_dbg_up < 120)) {
+                s_dbg_up++;
+                log_msg("[VT4-Mod] Menu Up triggered at frame %u (user=%d caller=%p)",
+                        g_present_calls, user, __builtin_return_address(0));
             }
             return 1;
         }
         return 0;
     }
-    eval_nav_key(2, 0, 18, 6);
+    eval_nav_key_user(user, 2, 0, 18, 6);
+    if (!kbd_ok && g_xi_connected_count >= 1) return 0;
     return original_menu_input_offset(self, user, 0x48);
 }
 
 // 0x004552A0: Menu Down
 static int __thiscall hk_MenuInput_Down(void *self, int user) {
     if (g_menu_visible || g_netplay_menu_visible) return 0;
-    float ay = 0.0f; WORD xb = 0;
-    xinput_get_p1(NULL, &ay, &xb);
-    int kbd_active = is_key_down(VK_DOWN) || is_key_down('S');
-    int xi_active  = (xb & 0x0002) || (ay > 0.5f);
+    float ay = 0.0f; WORD xb = 0; int kbd_ok = 0;
+    int xi_ok = local_mp_get_user_input(user, NULL, &ay, &xb, &kbd_ok);
+    if (!kbd_ok && !xi_ok) return 0;
+    int kbd_active = kbd_ok && (is_key_down(VK_DOWN) || is_key_down('S'));
+    int xi_active  = xi_ok && ((xb & 0x0002) || (ay > 0.5f));
     int active     = kbd_active || xi_active;
     if (active) {
-        if (eval_nav_key(3, 1, 18, 6)) {
-            if (g_present_calls < 600) {
-                log_msg("[VT4-Mod] Menu Down triggered at frame %u (user=%d)", g_present_calls, user);
+        if (eval_nav_key_user(user, 3, 1, 18, 6)) {
+            static int s_dbg_dn = 0;
+            if (g_present_calls < 600 || (g_cfg_debug_log && s_dbg_dn < 120)) {
+                s_dbg_dn++;
+                log_msg("[VT4-Mod] Menu Down triggered at frame %u (user=%d caller=%p)",
+                        g_present_calls, user, __builtin_return_address(0));
             }
             return 1;
         }
         return 0;
     }
-    eval_nav_key(3, 0, 18, 6);
+    eval_nav_key_user(user, 3, 0, 18, 6);
+    if (!kbd_ok && g_xi_connected_count >= 1) return 0;
     return original_menu_input_offset(self, user, 0x68);
 }
 
@@ -6555,26 +6899,30 @@ static int __thiscall hk_MenuInput_Decide(void *self, int user) {
     if (s_menu_enter_cooldown > 0) {
         return 0; // Debounce lockout: ignore buffered Enter while transitioning from Title
     }
-    WORD xb = 0;
-    xinput_get_p1(NULL, NULL, &xb);
-    int kbd_active = is_key_down(VK_RETURN) || is_key_down(VK_SPACE) || is_key_down('C');
-    int xi_active  = (xb & 0x1000) != 0;
+    WORD xb = 0; int kbd_ok = 0;
+    int xi_ok = local_mp_get_user_input(user, NULL, NULL, &xb, &kbd_ok);
+    if (!kbd_ok && !xi_ok) return 0;
+    int kbd_active = kbd_ok && (is_key_down(VK_RETURN) || is_key_down(VK_SPACE) || is_key_down('C'));
+    int xi_active  = xi_ok && ((xb & 0x1000) != 0);
     int active     = kbd_active || xi_active;
     if (g_menu_close_cooldown_frame != 0 && g_present_calls <= g_menu_close_cooldown_frame + 12) {
-        eval_nav_key(4, active, 30, 20);
+        eval_nav_key_user(user, 4, active, 30, 20);
         return 0;
     }
     if (active) {
-        if (eval_nav_key(4, 1, 30, 20)) {
-            if (g_present_calls < 600) {
-                log_msg("[VT4-Mod] Menu Decide triggered at frame %u (user=%d)", g_present_calls, user);
+        if (eval_nav_key_user(user, 4, 1, 30, 20)) {
+            static int s_dbg_ok = 0;
+            if (g_present_calls < 600 || (g_cfg_debug_log && s_dbg_ok < 120)) {
+                s_dbg_ok++;
+                log_msg("[VT4-Mod] Menu Decide triggered at frame %u (user=%d caller=%p)",
+                        g_present_calls, user, __builtin_return_address(0));
             }
             return 1;
         }
         return 0;
     }
-    eval_nav_key(4, 0, 30, 20);
-    if (is_key_down(VK_ESCAPE) || is_key_down('Z') || is_key_down(VK_BACK)) {
+    eval_nav_key_user(user, 4, 0, 30, 20);
+    if (kbd_ok && (is_key_down(VK_ESCAPE) || is_key_down('Z') || is_key_down(VK_BACK))) {
         return 0;
     }
     if (g_real_gamepad_active) {
@@ -6591,27 +6939,31 @@ static MenuInputFn_t g_real_menu_cancel = NULL;
 static uint32_t s_cancel_cooldown_frame = 0;
 static int __thiscall hk_MenuInput_Cancel(void *self, int user) {
     if (g_menu_visible || g_netplay_menu_visible) return 0;
-    WORD xb = 0;
-    xinput_get_p1(NULL, NULL, &xb);
-    int kbd_active = is_key_down(VK_ESCAPE) || is_key_down(VK_BACK);
-    int xi_active  = (xb & 0x2000) != 0;
+    WORD xb = 0; int kbd_ok = 0;
+    int xi_ok = local_mp_get_user_input(user, NULL, NULL, &xb, &kbd_ok);
+    if (!kbd_ok && !xi_ok) return 0;
+    int kbd_active = kbd_ok && (is_key_down(VK_ESCAPE) || is_key_down(VK_BACK));
+    int xi_active  = xi_ok && ((xb & 0x2000) != 0);
     int active     = kbd_active || xi_active;
     if ((g_menu_close_cooldown_frame != 0 && g_present_calls <= g_menu_close_cooldown_frame + 12) ||
         (s_cancel_cooldown_frame != 0 && g_present_calls <= s_cancel_cooldown_frame + 20)) {
-        eval_nav_key(5, active, 30, 20);
+        eval_nav_key_user(user, 5, active, 30, 20);
         return 0;
     }
     if (active) {
-        if (eval_nav_key(5, 1, 30, 20)) {
+        if (eval_nav_key_user(user, 5, 1, 30, 20)) {
             s_cancel_cooldown_frame = g_present_calls;
-            if (g_present_calls < 600) {
-                log_msg("[VT4-Mod] Menu Cancel triggered at frame %u (user=%d)", g_present_calls, user);
+            static int s_dbg_bk = 0;
+            if (g_present_calls < 600 || (g_cfg_debug_log && s_dbg_bk < 120)) {
+                s_dbg_bk++;
+                log_msg("[VT4-Mod] Menu Cancel triggered at frame %u (user=%d caller=%p)",
+                        g_present_calls, user, __builtin_return_address(0));
             }
             return 1;
         }
         return 0;
     }
-    eval_nav_key(5, 0, 30, 20);
+    eval_nav_key_user(user, 5, 0, 30, 20);
     if (g_real_gamepad_active) {
         return 0; // Avoid phantom double-back from DirectInput B/Button2 release
     }
@@ -6677,23 +7029,27 @@ static AnalogAxisFn_t g_real_analog_y = NULL;
 
 static float __thiscall hk_AnalogX(void *self, int user) {
     if (g_menu_visible || g_netplay_menu_visible) return 0.0f;
-    if (user <= 0) {
+    float ax = 0.0f; int kbd_ok = 0;
+    int xi_ok = local_mp_get_user_input(user, &ax, NULL, NULL, &kbd_ok);
+    if (kbd_ok) {
         if (is_key_down(VK_LEFT) || is_key_down('A')) return -1.0f;
         if (is_key_down(VK_RIGHT) || is_key_down('D')) return 1.0f;
-        float ax = 0.0f;
-        if (xinput_get_p1(&ax, NULL, NULL) && ax != 0.0f) return ax;
     }
+    if (xi_ok && fabsf(ax) > 0.01f) return ax;
+    if (!kbd_ok && g_xi_connected_count >= 1) return 0.0f;
     return g_real_analog_x ? g_real_analog_x(self, user) : 0.0f;
 }
 
 static float __thiscall hk_AnalogY(void *self, int user) {
     if (g_menu_visible || g_netplay_menu_visible) return 0.0f;
-    if (user <= 0) {
+    float ay = 0.0f; int kbd_ok = 0;
+    int xi_ok = local_mp_get_user_input(user, NULL, &ay, NULL, &kbd_ok);
+    if (kbd_ok) {
         if (is_key_down(VK_UP) || is_key_down('W')) return -1.0f;
         if (is_key_down(VK_DOWN) || is_key_down('S')) return 1.0f;
-        float ay = 0.0f;
-        if (xinput_get_p1(NULL, &ay, NULL) && ay != 0.0f) return ay;
     }
+    if (xi_ok && fabsf(ay) > 0.01f) return ay;
+    if (!kbd_ok && g_xi_connected_count >= 1) return 0.0f;
     return g_real_analog_y ? g_real_analog_y(self, user) : 0.0f;
 }
 
@@ -7302,14 +7658,16 @@ static void apply_vt4_patches(void) {
     patch_bytes(0x004640a0, unlock_all_patch, 8); /* UnlockManager::IsPlayStyleAvailable */
     log_msg("[VT4-Mod] EXTRA-1: Unlocked 100%% characters, SPT shop gear, wear catalog & play styles");
 
-    // 5b. Smooth transition from Court Position Select to Character Select:
-    // Hook FPPlayerEntry::IsReady (0x005f62d0) so pressing Enter advances immediately
+    // 5b. Smooth transition from Court Position Select to Character Select + Local Multi-Device MP:
+    install_jmp(0x004545e0, (void *)hk_InputMgr_IsDeviceConnected, 7);
+    g_real_pe_isready = (FPPlayerEntryBool_t)make_trampoline(0x005f62d0, 6);
     install_jmp(0x005f62d0, (void *)hk_FPPlayerEntry_IsReady, 6);
+    install_jmp(0x005f6320, (void *)hk_FPPlayerEntry_IsFinished, 7);
     // Bypass 0x004545e0 device-name check (fwInputSegaLibGamePad / fwInputSegaLib) at 0x004460fd
     // so keyboard players are not stuck in FPPlayerEntry state 2 forever
     const uint8_t nops_6_pe[6] = { 0x90, 0x90, 0x90, 0x90, 0x90, 0x90 };
     patch_bytes(0x004460fd, nops_6_pe, 6);
-    log_msg("[VT4-Mod] FPPlayerEntry::IsReady hooked at 0x005f62d0 (0x004460fd device check bypassed)");
+    log_msg("[VT4-Mod] FPPlayerEntry::IsReady/IsFinished & InputMgr::IsDeviceConnected hooked");
 
     // Hook TR_COMMON.sto lookup (always active so base bio/surname caching works in both Core & Full modes)
     g_real_sto_lookup = (StoLookup_t)make_trampoline(0x00668fa0, 7);
@@ -7393,6 +7751,32 @@ static void apply_vt4_patches(void) {
         // Map serve/return motion table indices (0x007baaa8[28]) for IDs 26..58 in 0x0053d6d0
         g_real_set_serve_motion_id = (SetServeMotionIdFn_t)make_trampoline(0x0053d6d0, 6);
         install_jmp(0x0053d6d0, (void *)hk_SetServeMotionId, 6);
+
+        // Map SwingData bitmask (PlayerAnimSwing::BuildSwingList) & AI personality tables for IDs 26..83
+        {
+            static const struct {
+                uintptr_t addr;
+                uint8_t sig[5];
+                void *target;
+            } swing_ai_hooks[5] = {
+                { 0x00549604, { 0xE8, 0xE7, 0xB9, 0x04, 0x00 }, (void *)hk_SwingBuild_GetCharId },
+                { 0x00549615, { 0xE8, 0x46, 0xA2, 0xFE, 0xFF }, (void *)hk_SwingBuild_GetBackHand2H },
+                { 0x005239ee, { 0xE8, 0xFD, 0x15, 0x07, 0x00 }, (void *)hk_AI_GetCharIdProxy },
+                { 0x00526c1c, { 0xE8, 0xCF, 0xE3, 0x06, 0x00 }, (void *)hk_AI_GetCharIdProxy },
+                { 0x00527661, { 0xE8, 0x8A, 0xD9, 0x06, 0x00 }, (void *)hk_AI_GetCharIdProxy },
+            };
+            int patched_swing_ai = 0;
+            for (int hi = 0; hi < 5; hi++) {
+                if (memcmp((const void *)swing_ai_hooks[hi].addr, swing_ai_hooks[hi].sig, 5) == 0) {
+                    patch_call(swing_ai_hooks[hi].addr, swing_ai_hooks[hi].target);
+                    patched_swing_ai++;
+                } else {
+                    log_msg("[VT4-Mod] WARNING: Swing/AI hook signature mismatch at 0x%08x",
+                            (unsigned)swing_ai_hooks[hi].addr);
+                }
+            }
+            log_msg("[VT4-Mod] Custom PlayerAnimSwing & AI hooks installed (%d/5)", patched_swing_ai);
+        }
 
         // Safe fallback + logging for GetMotionData (0x004e06f0)
         g_real_get_motion_data = (GetMotionDataFn_t)make_trampoline(0x004e06f0, 6);
@@ -7684,6 +8068,15 @@ static void apply_vt4_patches(void) {
     install_jmp(0x00482e10, (void *)hk_CommitInput_482e10, 8);
     g_real_sample_input_483190 = (NpSampleInputFn_t)make_trampoline(0x00483190, 6);
     install_jmp(0x00483190, (void *)hk_SamplePlayerInput_483190, 6);
+    {
+        static const uint8_t sig_swing_call[7] = { 0x8D, 0x8E, 0x84, 0x02, 0x00, 0x00, 0xE8 };
+        if (safe_check_bytes(0x00539ec0, sig_swing_call, sizeof(sig_swing_call))) {
+            patch_call(0x00539ec6, (void *)hk_TryStartSwing_539ec6);
+            log_msg("[VT4-Mod] SwingDiag hook installed at 0x00539ec6");
+        } else {
+            log_msg("[VT4-Mod] WARNING: 0x00539ec0 SwingDiag signature mismatch, skipping hook");
+        }
+    }
     g_real_random_setseed_632cf0 = (RandomSetSeedFn_t)make_trampoline(0x00632cf0, 8);
     install_jmp(0x00632cf0, (void *)hk_Random_SetSeed_632cf0, 8);
     patch_call(0x0043037b, (void *)hk_FrameStep_42fa90);
@@ -7748,6 +8141,9 @@ uint32_t __stdcall xlive_5002(void) {             // XLiveRender (called every f
 
     if (g_chara_select_frames > 0) {
         g_chara_select_frames--;
+    }
+    if (g_player_entry_frames > 0) {
+        g_player_entry_frames--;
     }
 
     if (s_menu_enter_cooldown > 0) {

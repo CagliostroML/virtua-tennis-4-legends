@@ -20,6 +20,8 @@ tools/ghidra*/
 tools/jdk*/
 tools/node*/
 tools/zig*/
+tools/blender/
+tools/blender-mcp/
 tools/universal-modder/
 tools/gfwl_cab/
 tools/Gfwlivesetup.exe
@@ -71,6 +73,11 @@ assets/voices_workspace/
 *.ogg
 *.psd
 *.webp
+!assets/face_uv_pack/
+!assets/face_uv_pack/*.webp
+!assets/blender_pbr_pack/
+!assets/blender_pbr_pack/*/
+!assets/blender_pbr_pack/**/*.webp
 *.apz
 
 # Local virtual environments & agent tooling

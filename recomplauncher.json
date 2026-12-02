@@ -64,6 +64,7 @@
       "help": "Internal 3D rendering resolution (supports 16:9 HD/QHD/4K, Steam Deck 16:10, and 4:3 arcade cabinets).",
       "group": "Graphics",
       "choices": [
+        { "label": "Auto (1:1 Native Monitor)", "set": { "Graphics/Width": "0", "Graphics/Height": "0" } },
         { "label": "1280 x 720 (HD 720p)", "set": { "Graphics/Width": "1280", "Graphics/Height": "720" } },
         { "label": "1280 x 800 (Steam Deck 16:10)", "set": { "Graphics/Width": "1280", "Graphics/Height": "800" } },
         { "label": "1024 x 768 (4:3 Arcade)", "set": { "Graphics/Width": "1024", "Graphics/Height": "768" } },
@@ -74,7 +75,7 @@
         { "label": "3440 x 1440 (21:9 Ultrawide)", "set": { "Graphics/Width": "3440", "Graphics/Height": "1440" } },
         { "label": "3840 x 2160 (4K UHD)", "set": { "Graphics/Width": "3840", "Graphics/Height": "2160" } }
       ],
-      "defaults": { "Graphics/Width": "1920", "Graphics/Height": "1080" }
+      "defaults": { "Graphics/Width": "0", "Graphics/Height": "0" }
     },
     {
       "id": "window",
@@ -90,7 +91,7 @@
     {
       "id": "antialiasing",
       "label": "Anti-Aliasing (MSAA)",
-      "help": "Hardware MSAA smoothing. Lower to Off on Steam Deck or low-power GPUs if needed.",
+      "help": "Hardware MSAA smoothing. Auto-falls back safely (4->2->0) on unsupported GPUs.",
       "group": "Graphics",
       "choices": [
         { "label": "Off", "set": { "Graphics/AntiAliasing": "0" } },
@@ -98,7 +99,7 @@
         { "label": "4x MSAA", "set": { "Graphics/AntiAliasing": "4" } },
         { "label": "8x MSAA", "set": { "Graphics/AntiAliasing": "8" } }
       ],
-      "defaults": { "Graphics/AntiAliasing": "0" }
+      "defaults": { "Graphics/AntiAliasing": "4" }
     },
     {
       "id": "nextgenfx",
@@ -117,11 +118,11 @@
       "help": "Removes SEGA's heavy bloom/DOF blur for razor-sharp court visibility.",
       "group": "Graphics",
       "choices": [
+        { "label": "Soft (35% Glare — Recommended)", "set": { "Graphics/CleanPostFX": "2" } },
         { "label": "Clean HD (No Bloom/Blur)", "set": { "Graphics/CleanPostFX": "1" } },
-        { "label": "Soft (35% Glare)", "set": { "Graphics/CleanPostFX": "2" } },
         { "label": "Original SEGA", "set": { "Graphics/CleanPostFX": "0" } }
       ],
-      "defaults": { "Graphics/CleanPostFX": "1" }
+      "defaults": { "Graphics/CleanPostFX": "2" }
     },
     {
       "id": "used3d9ex",
@@ -157,10 +158,10 @@
       "help": "Live Grand Slam / Tour TV scoreboard with IOC flags, radar km/h, and rally counter.",
       "group": "Gameplay",
       "choices": [
-        { "label": "On", "set": { "Gameplay/BroadcastHUD": "1" } },
-        { "label": "Off", "set": { "Gameplay/BroadcastHUD": "0" } }
+        { "label": "Off (Toggle F7 in match — Default)", "set": { "Gameplay/BroadcastHUD": "0" } },
+        { "label": "On (Compact bottom-left)", "set": { "Gameplay/BroadcastHUD": "1" } }
       ],
-      "defaults": { "Gameplay/BroadcastHUD": "1" }
+      "defaults": { "Gameplay/BroadcastHUD": "0" }
     },
     {
       "id": "prophysics",

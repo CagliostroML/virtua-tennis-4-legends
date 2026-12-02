@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Package VT4 Legends & Next-Gen Edition v1.0.2 release ZIPs safely."""
+"""Package VT4 Legends & Next-Gen Edition v1.0.3 release ZIPs safely."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ GAME_DIR = ROOT / "game"
 ANDROID_DIR = ROOT / "dist" / "android" / "VT4_Legends_Android"
 OUT_DIR = ROOT / "dist" / "release"
 
-VERSION = "v1.0.2"
+VERSION = "v1.0.3"
 PC_ZIP_NAME = f"VT4_Legends-{VERSION}-Windows-x86.zip"
 ANDROID_ZIP_NAME = f"VT4_Legends-{VERSION}-Android-Launcher.zip"
 
@@ -35,21 +35,21 @@ FORBIDDEN_EXTS = {".sdo", ".dds", ".zml", ".apz", ".bin"}
 
 DEFAULT_VT4_SETTINGS_INI = """\
 [Graphics]
-; Resolucion: 1920x1080 (Full HD), 2560x1440 (2K QHD), 3840x2160 (4K UHD), 1280x720 (HD)
-Width=1920
-Height=1080
+; Resolucion: 0 = Auto 1:1 nativa del monitor, o manual (ej. 1920x1080, 2560x1440, 3840x2160)
+Width=0
+Height=0
 ; Modo Ventana: 0 = Pantalla Completa sin bordes (Borderless), 1 = Modo Ventana
 Windowed=0
 ; Direct3D9Ex (reduce latencia y evita flicker en Alt-Tab; 0 = D3D9 estandar para GPUs antiguas/Winlator)
 UseD3D9Ex=1
-; Suavizado de bordes Anti-Aliasing (MSAA): 0 = Desactivado (recomendado), 2 = 2x, 4 = 4x, 8 = 8x
-AntiAliasing=0
+; Suavizado de bordes Anti-Aliasing (MSAA): 0 = Desactivado, 2 = 2x, 4 = 4x (recomendado con fallback auto a 2x/0), 8 = 8x
+AntiAliasing=4
 ; Sincronizacion Vertical: 1 = Activado (60 FPS estables sin cortes), 0 = Desactivado
 VSync=1
 ; Filtrado Anisotropico para texturas de pista ultra nitidas: 16 = Ultra Nitido, 0 = Normal
 AnisotropicFiltering=16
-; Nitidez PostFX (EXTRA-6): 0 = Bloom+Blur Original, 1 = Ultra Nitido (Sin Bloom/Blur), 2 = Suave 35%
-CleanPostFX=1
+; Nitidez PostFX (EXTRA-6): 0 = Bloom+Blur Original, 1 = Ultra Nitido (Sin Bloom/Blur), 2 = Suave 35% (recomendado: conserva iluminacion original)
+CleanPostFX=2
 ; Motor Next-Gen DirectX 9 (CAS Sharpening + ACES Filmic + Micro-Clarity, Tecla F8 en vivo): 1 = ON, 0 = OFF
 NextGenFX=1
 NextGenSharpen=0.22
@@ -70,8 +70,8 @@ MatchSpeedMode=0
 MultiverseMode=0
 ; Arma Arcade (EE-3): 0 = Normal, 1 = Raqueta Madera 70s, 2 = Sarten Metalica, 3 = Baguette Gigante
 WeaponMode=0
-; HUD TV Retransmision (Tecla F7 en partido): 1 = Activo, 0 = Desactivado
-BroadcastHUD=1
+; HUD TV Retransmision (Tecla F7 en partido): 0 = Desactivado por defecto (no tapa HUD original), 1 = Activo abajo-izquierda
+BroadcastHUD=0
 ; Fisicas Pro de Bola: 0 = Estandar VT4, 1 = Simulacion Pro (menos flotante)
 ProPhysics=0
 ; Mando Xbox Tactil en Pantalla (Tecla F6): 0 = Off, 1 = Auto (Android/Wine), 2 = Siempre Visible
@@ -135,6 +135,12 @@ def build_pc_core_zip(out_path: Path) -> int:
         (ROOT / "tools" / "compress_sega_lzss.py", "tools/compress_sega_lzss.py"),
         (ROOT / "tools" / "dxt_codec.py", "tools/dxt_codec.py"),
         (ROOT / "tools" / "uv_face_projector.py", "tools/uv_face_projector.py"),
+        (ROOT / "tools" / "sculpt_sdo_head.py", "tools/sculpt_sdo_head.py"),
+        (ROOT / "tools" / "sdo_blender_bridge.py", "tools/sdo_blender_bridge.py"),
+        (ROOT / "tools" / "blender_body_hair_sculpt.py", "tools/blender_body_hair_sculpt.py"),
+        (ROOT / "tools" / "apply_blender_pbr_pack.py", "tools/apply_blender_pbr_pack.py"),
+        (ROOT / "tools" / "import_edited_face_uvs.py", "tools/import_edited_face_uvs.py"),
+        (ROOT / "tools" / "pack_custom_faces.py", "tools/pack_custom_faces.py"),
         (ROOT / "tools" / "update_custom_assets.py", "tools/update_custom_assets.py"),
         (ROOT / "tools" / "build_all_sdo_models.py", "tools/build_all_sdo_models.py"),
         (ROOT / "tools" / "make_madrid_blue_clay.py", "tools/make_madrid_blue_clay.py"),
@@ -162,6 +168,19 @@ def build_pc_core_zip(out_path: Path) -> int:
         raise FileNotFoundError(f"Missing studio portraits pack dir: {portraits_dir}")
     for p in sorted(portraits_dir.glob("*.png")):
         files.append((p, f"assets/portraits_pack/{p.name}"))
+
+    face_pack_dir = ROOT / "assets" / "face_uv_pack"
+    if not face_pack_dir.is_dir():
+        raise FileNotFoundError(f"Missing face UV pack dir: {face_pack_dir}")
+    for p in sorted(face_pack_dir.glob("*.webp")):
+        files.append((p, f"assets/face_uv_pack/{p.name}"))
+
+    pbr_pack_dir = ROOT / "assets" / "blender_pbr_pack"
+    if pbr_pack_dir.is_dir():
+        for p in sorted(pbr_pack_dir.rglob("*")):
+            if p.is_file() and p.suffix.lower() in (".webp", ".npz"):
+                rel = p.relative_to(ROOT).as_posix()
+                files.append((p, rel))
 
     for subdir in ("netplay", "scoreboards"):
         src_dir = GAME_DIR / "archive" / "hud" / subdir

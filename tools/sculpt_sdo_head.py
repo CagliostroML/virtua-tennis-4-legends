@@ -176,6 +176,10 @@ HEAD_SCULPT_PROFILES = {
     "80_CMT":    _p(jaw_w=-0.025, jaw_z=0.010, cheek_w=-0.015, cheek_z=0.010, nose_z=0.028, nose_y=-0.012, nose_w=-0.010, chin_y=-0.018, chin_w=0.010, chin_z=0.020, crown_y=-0.010, temple_w=-0.010, hair_y=0.0, hair_x=0.0),
     # 81_CLI (base ROB): fuller Belgian cheeks & rounder athletic jaw, softer shorter nose than Robson
     "81_CLI":    _p(jaw_w=0.050, jaw_z=0.028, cheek_w=0.052, cheek_z=0.036, nose_z=-0.038, nose_y=0.020, nose_w=0.012, chin_y=0.020, chin_w=0.020, chin_z=0.014, crown_y=-0.018, temple_w=0.015, hair_y=0.0, hair_x=0.0),
+    # 82_AND (base IVA): youthful athletic cheekbones, slightly narrower chin & shorter nose than Ivanovic, remove visor
+    "82_AND":    _p(jaw_w=0.025, jaw_z=0.015, cheek_w=0.035, cheek_z=0.025, nose_z=-0.035, nose_y=0.018, nose_w=-0.010, chin_y=0.015, chin_w=-0.012, chin_z=0.012, crown_y=-0.015, temple_w=0.010, hair_y=0.0, hair_x=0.0, hide_visor=True),
+    # 83_BJK (base KUZ): sculpted classic cheekbones, stronger defined jawline & slightly sharper nose than Kuznetsova
+    "83_BJK":    _p(jaw_w=0.035, jaw_z=0.018, cheek_w=0.030, cheek_z=0.022, nose_z=0.025, nose_y=-0.012, nose_w=-0.010, chin_y=-0.015, chin_w=0.015, chin_z=0.020, crown_y=-0.015, temple_w=0.012, hair_y=0.0, hair_x=0.0),
 }
 
 
@@ -601,9 +605,30 @@ def import_obj(sdo_path: str, sculpted_obj: str, out_sdo: str):
     print(f"Imported {sculpted_obj} -> {out_sdo} (max disp = {max_d * 100:.2f} mm)")
 
 
-def run_all(audit_sheet_path: str | None, single_player: str | None = None):
-    manifest = json.load(open(os.path.join(FACE_WS_DIR, "manifest.json"), encoding="utf-8"))
-    targets = [single_player] if single_player else sorted(manifest.keys())
+def _build_runtime_manifest():
+    """Build manifest map cleanly from PLAYERS_3D without requiring face_uv_workspace/manifest.json."""
+    ws_manifest = os.path.join(FACE_WS_DIR, "manifest.json")
+    if os.path.isfile(ws_manifest):
+        return json.load(open(ws_manifest, encoding="utf-8"))
+    import build_all_sdo_models
+    return {
+        spec["folder"]: {
+            "sdo": f"{spec['out']}.sdo",
+            "base_sega_sdo": f"{spec['base']}.sdo",
+            "face_slot": None,
+        }
+        for spec in build_all_sdo_models.PLAYERS_3D
+    }
+
+
+def run_all(audit_sheet_path: str | None, single_player: str | None = None, game_dir: str | None = None):
+    target_game_dir = os.path.abspath(game_dir) if game_dir else os.path.join(REPO_ROOT, "game")
+    model_dir = os.path.join(target_game_dir, "archive", "HIGH", "Player", "Model")
+    manifest = _build_runtime_manifest()
+    if single_player:
+        targets = [single_player]
+    else:
+        targets = [k for k in sorted(manifest.keys()) if k in HEAD_SCULPT_PROFILES]
 
     audit_stars = ["26_ALC", "27_SIN", "39_MED", "30_BOR", "65_BAD", "35_SAB", "34_SWI", "32_GRA"]
     star_panels = {}
@@ -618,17 +643,20 @@ def run_all(audit_sheet_path: str | None, single_player: str | None = None):
         if folder not in manifest or folder not in HEAD_SCULPT_PROFILES:
             raise KeyError(f"Missing manifest/profile entry for {folder}")
         info = manifest[folder]
-        sdo_path = os.path.join(MODEL_DIR, info["sdo"])
+        sdo_path = os.path.join(model_dir, info["sdo"])
+        if not os.path.isfile(sdo_path):
+            raise FileNotFoundError(f"Missing SDO for sculpt: {sdo_path}")
         dec = bytearray(lzss_decompress(open(sdo_path, "rb").read()))
         stats = sculpt_sdo_bytes(dec, HEAD_SCULPT_PROFILES[folder])
         open(sdo_path, "wb").write(lzss_compress_literal(bytes(dec)))
 
-        # Verify mip-0 and mip-1 face diffuse diff (no regression!)
+        # Verify mip-0 and mip-1 face diffuse diff when reference workspace PNG exists
         slots = {s["name"]: s for s in parse_sdo_dds_slots(dec)}
-        fslot = slots[info["face_slot"]]
+        face_name = info.get("face_slot") or next((nm for nm in slots if "_b_face" in nm.lower()), None)
+        fslot = slots.get(face_name) if face_name else None
         ed_path = os.path.join(FACE_WS_DIR, folder, "edited_face_uv.png")
         diff_m0 = diff_m1 = 0.0
-        if os.path.isfile(ed_path):
+        if fslot and os.path.isfile(ed_path):
             e_small = Image.open(ed_path).convert("RGB").resize((128, 128)).tobytes()
             sdo_m0 = extract_slot_image(dec, fslot).convert("RGB").resize((128, 128)).tobytes()
             diff_m0 = sum(abs(a - b) for a, b in zip(sdo_m0, e_small)) / len(e_small)
@@ -655,7 +683,7 @@ def run_all(audit_sheet_path: str | None, single_player: str | None = None):
 
     print(f"\nSUMMARY: {len(targets)}/{len(targets)} sculpted | fails={len(fails)} | max_disp={max_all_disp:.2f}mm | max_neck={max_all_neck:.4f}mm | max_eye={max_all_eye:.2f}mm | max_m0={max_m0:.2f} | max_m1={max_m1:.2f}")
     if fails:
-        print("FAILURES:", fails)
+        raise RuntimeError(f"Head sculpt verification failed for {len(fails)} player(s): {fails[:3]}")
 
     if audit_sheet_path and star_panels:
         cols, rows = 4, 2
@@ -679,8 +707,9 @@ def run_all(audit_sheet_path: str | None, single_player: str | None = None):
 
 def main():
     ap = argparse.ArgumentParser(description="3D Head Sculpting & OBJ Round-Trip for VT4 .sdo")
-    ap.add_argument("--all", action="store_true", help="Sculpt and verify all 57 custom .sdo models")
+    ap.add_argument("--all", action="store_true", help="Sculpt and verify all custom .sdo models")
     ap.add_argument("--player", help="Sculpt single player folder in-place, e.g. 26_ALC")
+    ap.add_argument("--game-dir", default=None, help="Target game directory containing archive/HIGH/Player/Model")
     ap.add_argument("--audit-sheet", default=os.path.join(REPO_ROOT, "scratch", "sculpt_57", "sculpt_mesh_audit_8stars.png"))
     ap.add_argument("--export-obj", nargs=2, metavar=("IN_SDO", "OUT_OBJ"))
     ap.add_argument("--import-obj", nargs=3, metavar=("IN_SDO", "SCULPTED_OBJ", "OUT_SDO"))
@@ -694,7 +723,8 @@ def main():
     elif args.import_obj:
         import_obj(args.import_obj[0], args.import_obj[1], args.import_obj[2])
     elif args.all or args.player:
-        run_all(args.audit_sheet if args.all else None, single_player=args.player)
+        sheet_out = args.audit_sheet if (args.all and args.audit_sheet) else None
+        run_all(sheet_out, single_player=args.player, game_dir=args.game_dir)
     elif args.profile:
         key = "26_ALC" if args.profile.lower() == "alcaraz" else args.profile
         dec = bytearray(lzss_decompress(open(args.in_sdo, "rb").read()))

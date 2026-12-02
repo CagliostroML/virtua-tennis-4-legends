@@ -525,8 +525,8 @@ static inline void bhud_format_point(int pts, int adv, int is_tb, char *out, siz
 }
 
 static inline void render_broadcast_tv_hud(void *dev, int in_live_match, uint32_t enabled,
-                                           int menu_vis, int np_vis, int ee1_fury,
-                                           int p1_id, int p2_id,
+                                           int menu_vis, int np_vis, int touch_vis,
+                                           int ee1_fury, int p1_id, int p2_id,
                                            float sx, float sy) {
     if (!dev || !in_live_match || !enabled || menu_vis || np_vis) return;
     init_menu_fonts(dev);
@@ -540,12 +540,14 @@ static inline void render_broadcast_tv_hud(void *dev, int in_live_match, uint32_
     int num_sets_vis = (sc.valid && sc.cur_set >= 0 && sc.cur_set < 5) ? (sc.cur_set + 1) : 1;
     int extra_sets = num_sets_vis - 1;
 
-    /* Official TV Scorebug anchored top-left in 1280x720 reference space (clear of native popups) */
-    float pw = (338.0f + (float)extra_sets * 20.0f) * sx;
+    /* Official TV Scorebug in 1280x720 ref space: bottom-left (zero overlap with native bottom scoreboard at x=335..945)
+       or top-center when TouchXboxHUD virtual gamepad occupies bottom-left */
+    float raw_pw = 290.0f + (float)extra_sets * 18.0f;
+    float pw = raw_pw * sx;
     float ph = 86.0f * sy;
-    float px1 = 16.0f * sx;
+    float px1 = touch_vis ? ((1280.0f - raw_pw) * 0.5f * sx) : (12.0f * sx);
     float px2 = px1 + pw;
-    float py1 = 10.0f * sy;
+    float py1 = touch_vis ? (6.0f * sy) : ((720.0f - 122.0f) * sy);
     float py2 = py1 + ph;
     float sub_y1 = py2 + 3.0f * sy;
     float sub_y2 = sub_y1 + 22.0f * sy;
@@ -599,11 +601,11 @@ static inline void render_broadcast_tv_hud(void *dev, int in_live_match, uint32_
     const char *p_names[2] = { p1_name, p2_name };
     const char *p_iocs[2]  = { ioc1, ioc2 };
 
-    float pt_x2 = px2 - 7.0f * sx;
-    float pt_x1 = pt_x2 - 42.0f * sx;
-    float sets_right = pt_x1 - 5.0f * sx;
-    float sets_x0 = sets_right - (float)num_sets_vis * 22.0f * sx;
-    float srv_x1 = sets_x0 - 15.0f * sx;
+    float pt_x2 = px2 - 6.0f * sx;
+    float pt_x1 = pt_x2 - 38.0f * sx;
+    float sets_right = pt_x1 - 4.0f * sx;
+    float sets_x0 = sets_right - (float)num_sets_vis * 20.0f * sx;
+    float srv_x1 = sets_x0 - 14.0f * sx;
 
     /* 3. Render per-row sprites: Flag + Serve Dot + Point Box */
     for (int row = 0; row < 2; row++) {
@@ -664,21 +666,21 @@ static inline void render_broadcast_tv_hud(void *dev, int in_live_match, uint32_
         else if (sc.is_tiebreak) { pres_str = "TIE-BREAK"; sub_col = 0xFF7AD8FF; }
     }
     if (pres_str && recent_shot) {
-        snprintf(sub_buf, sizeof(sub_buf), "%s  |  BOLA %d km/h  |  RALLY %02u",
+        snprintf(sub_buf, sizeof(sub_buf), "%s | %d km/h | R%02u",
                  pres_str, g_bhud_last_kmh, (unsigned)g_bhud_rally);
     } else if (pres_str) {
-        snprintf(sub_buf, sizeof(sub_buf), "%s  |  SETS AL MEJOR DE %d",
+        snprintf(sub_buf, sizeof(sub_buf), "%s | AL MEJOR DE %d",
                  pres_str, sc.num_sets_cfg);
     } else if (recent_shot) {
         if (g_bhud_last_kmh >= 205) sub_col = 0xFFFF7858;
         else if (g_bhud_last_kmh >= 170) sub_col = 0xFFFFDC62;
-        snprintf(sub_buf, sizeof(sub_buf), "BOLA %d km/h  |  MAX %d  |  RALLY %02u",
+        snprintf(sub_buf, sizeof(sub_buf), "BOLA %d km/h | MAX %d | R%02u",
                  g_bhud_last_kmh, g_bhud_max_kmh, (unsigned)g_bhud_rally);
     } else if (sc.valid && sc.is_fault) {
         sub_col = 0xFFFFC868;
-        snprintf(sub_buf, sizeof(sub_buf), "2ND SERVE  |  TV RADAR ACTIVO  |  [F7]");
+        snprintf(sub_buf, sizeof(sub_buf), "2ND SERVE | RADAR | [F7] HUD");
     } else {
-        snprintf(sub_buf, sizeof(sub_buf), "TV BROADCAST  |  RADAR ACTIVO  |  [F7] HUD");
+        snprintf(sub_buf, sizeof(sub_buf), "TV BROADCAST | RADAR | [F7] HUD");
     }
 
     void *f_bold = g_pFontTitle ? g_pFontTitle : g_pFont;
@@ -692,11 +694,11 @@ static inline void render_broadcast_tv_hud(void *dev, int in_live_match, uint32_
         /* Header tournament title & live match clock */
         r.left = (LONG)(px1 + 31.0f * sx);
         r.top = (LONG)(py1 + 1.0f * sy);
-        r.right = (LONG)(px2 - 58.0f * sx);
+        r.right = (LONG)(px2 - 54.0f * sx);
         r.bottom = (LONG)(py1 + 21.0f * sy);
         draw_font_text(g_pFont, g_bhud_stage.title, &r, 0xFFFFFFFF, 0);
 
-        r.left = (LONG)(px2 - 58.0f * sx);
+        r.left = (LONG)(px2 - 54.0f * sx);
         r.right = (LONG)(px2 - 10.0f * sx);
         draw_font_text(g_pFont, clock_buf, &r, 0xFFEAF2FF, 2);
 
@@ -716,8 +718,8 @@ static inline void render_broadcast_tv_hud(void *dev, int in_live_match, uint32_
                 int gval = sc.valid ? sc.set_games[row][s] : 0;
                 snprintf(sg, sizeof(sg), "%d", gval);
                 DWORD scol = (s == num_sets_vis - 1) ? 0xFFFFFFFF : 0xFFB8C6DE;
-                r.left = (LONG)(sets_x0 + (float)s * 22.0f * sx);
-                r.right = (LONG)(r.left + 21.0f * sx);
+                r.left = (LONG)(sets_x0 + (float)s * 20.0f * sx);
+                r.right = (LONG)(r.left + 19.0f * sx);
                 draw_font_text(f_bold, sg, &r, scol, 1);
             }
 
