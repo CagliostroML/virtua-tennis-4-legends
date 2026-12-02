@@ -38,6 +38,7 @@ Documento vivo de seguimiento del proyecto **Virtua Tennis 4: Legends & Next-Gen
 - [ ] NextGenFX v2 (perfiles de iluminación/color por superficie, reescalado HD 2x/4x de pistas/público, modo 4:3 para cabinas arcade `u/nstern2`).
 - [ ] Gradas verdes en Roland Garros + equipaciones alternativas (`[F]` en CharaSelect, petición de `u/TennisGames4Ever`).
 - [ ] Packs de voces custom (`voice_packs.h`), vídeo tutorial de instalación (`u/Rooney-90`, `u/Outrageous_Course_31`) y prueba real en Android/Winlator.
+- [ ] Pulido iterativo de modelos 3D: armonizar tono de piel cuello/cuerpo en Nick Kyrgios (`43_KYR`, moreno claro coherente) y regenerar rostros UV de identidad completa sobre su base real para el lote heredado de `P_M_DEL_SN` (`39_MED`, `45_SAF`, `62_FRI`, `70_SOD`, `71_BER`).
 
 ---
 
