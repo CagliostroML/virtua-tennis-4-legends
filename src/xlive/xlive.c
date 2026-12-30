@@ -25,6 +25,7 @@ static int g_has_custom_roster = 1;
 static uint32_t g_cfg_use_d3d9ex = 1;
 static uint32_t g_cfg_locale_lcid = 0x0c0a;
 static char g_cfg_locale_str[16] = "auto";
+#include "lang.h"
 static HMODULE g_hD3DX43 = NULL;
 static int g_d3dx43_attempted = 0;
 static FILE *g_log = NULL;
@@ -1064,12 +1065,14 @@ static void __attribute__((noinline)) init_menu_fonts(void *dev) {
     }
     if (g_d3dx_createtex && !g_pOptBtnUnselTex && g_game_dir[0]) {
         char btn_path[MAX_PATH];
-        snprintf(btn_path, sizeof(btn_path), "%s\\archive\\opt_btn_unsel.png", g_game_dir);
+        /* The text is part of the picture, so other languages have their own; without it the row is drawn with the font */
+        snprintf(btn_path, sizeof(btn_path), "%s\\archive\\opt_btn_unsel%s.png", g_game_dir, g_cfg_locale_lcid == 0x0c0a ? "" : "_en");
         if (FAILED(g_d3dx_createtex(dev, btn_path, &g_pOptBtnUnselTex))) g_pOptBtnUnselTex = NULL;
     }
     if (g_d3dx_createtex && !g_pOptBtnSelTex && g_game_dir[0]) {
         char btn_path[MAX_PATH];
-        snprintf(btn_path, sizeof(btn_path), "%s\\archive\\opt_btn_sel.png", g_game_dir);
+        /* The text is part of the picture, so other languages have their own; without it the row is drawn with the font */
+        snprintf(btn_path, sizeof(btn_path), "%s\\archive\\opt_btn_sel%s.png", g_game_dir, g_cfg_locale_lcid == 0x0c0a ? "" : "_en");
         if (FAILED(g_d3dx_createtex(dev, btn_path, &g_pOptBtnSelTex))) g_pOptBtnSelTex = NULL;
     }
     if (g_d3dx_createtex && !g_np_tex_attempted && g_game_dir[0]) {
@@ -1116,6 +1119,7 @@ static void __attribute__((noinline)) init_menu_fonts(void *dev) {
 }
 
 static void draw_font_text(void *pFont, const char *text, RECT *r, DWORD color, int align) {
+    text = vt4_tr(text);
     if (!pFont || !text) return;
     void **vtbl = *(void ***)pFont;
     D3DXFont_DrawTextA_t fn = (D3DXFont_DrawTextA_t)vtbl[14];
@@ -1371,21 +1375,21 @@ static void render_settings_hud(void *dev) {
                 draw_font_text(g_pFont, item_labels[i], &r, lbl_col, 0);
 
                 switch (i) {
-                    case 0: snprintf(val_buf, sizeof(val_buf), "< %s >", s_res_choices[s_idx_res].desc); break;
-                    case 1: snprintf(val_buf, sizeof(val_buf), "< %s >", s_windowed_choices[s_idx_win]); break;
-                    case 2: snprintf(val_buf, sizeof(val_buf), "< %s >", s_msaa_choices[s_idx_msaa].desc); break;
-                    case 3: snprintf(val_buf, sizeof(val_buf), "< %s >", s_vsync_choices[s_idx_vsync]); break;
-                    case 4: snprintf(val_buf, sizeof(val_buf), "< %s >", s_aniso_choices[s_idx_aniso].desc); break;
-                    case 5: snprintf(val_buf, sizeof(val_buf), "< %s >", s_postfx_choices[s_idx_postfx]); break;
-                    case 6: snprintf(val_buf, sizeof(val_buf), "< %s >", s_live_choices[s_idx_live]); break;
-                    case 7: snprintf(val_buf, sizeof(val_buf), "< %s >", s_tvcam_choices[s_idx_tvcam]); break;
-                    case 8: snprintf(val_buf, sizeof(val_buf), "< %s >", s_speed_choices[s_idx_speed].desc); break;
-                    case 9: snprintf(val_buf, sizeof(val_buf), "< %s >", s_exb_rules_choices[s_idx_exbrules].desc); break;
-                    case 10: snprintf(val_buf, sizeof(val_buf), "< %s >", s_multiverse_choices[s_idx_multiverse]); break;
-                    case 11: snprintf(val_buf, sizeof(val_buf), "< %s >", s_weapon_choices[s_idx_weapon]); break;
-                    case 12: snprintf(val_buf, sizeof(val_buf), "< %s >", s_bhud_choices[s_idx_bhud]); break;
-                    case 13: snprintf(val_buf, sizeof(val_buf), "< %s >", s_prophys_choices[s_idx_prophys]); break;
-                    case 14: snprintf(val_buf, sizeof(val_buf), "< %s >", s_touchhud_choices[s_idx_touchhud]); break;
+                    case 0: snprintf(val_buf, sizeof(val_buf), "< %s >", vt4_tr(s_res_choices[s_idx_res].desc)); break;
+                    case 1: snprintf(val_buf, sizeof(val_buf), "< %s >", vt4_tr(s_windowed_choices[s_idx_win])); break;
+                    case 2: snprintf(val_buf, sizeof(val_buf), "< %s >", vt4_tr(s_msaa_choices[s_idx_msaa].desc)); break;
+                    case 3: snprintf(val_buf, sizeof(val_buf), "< %s >", vt4_tr(s_vsync_choices[s_idx_vsync])); break;
+                    case 4: snprintf(val_buf, sizeof(val_buf), "< %s >", vt4_tr(s_aniso_choices[s_idx_aniso].desc)); break;
+                    case 5: snprintf(val_buf, sizeof(val_buf), "< %s >", vt4_tr(s_postfx_choices[s_idx_postfx])); break;
+                    case 6: snprintf(val_buf, sizeof(val_buf), "< %s >", vt4_tr(s_live_choices[s_idx_live])); break;
+                    case 7: snprintf(val_buf, sizeof(val_buf), "< %s >", vt4_tr(s_tvcam_choices[s_idx_tvcam])); break;
+                    case 8: snprintf(val_buf, sizeof(val_buf), "< %s >", vt4_tr(s_speed_choices[s_idx_speed].desc)); break;
+                    case 9: snprintf(val_buf, sizeof(val_buf), "< %s >", vt4_tr(s_exb_rules_choices[s_idx_exbrules].desc)); break;
+                    case 10: snprintf(val_buf, sizeof(val_buf), "< %s >", vt4_tr(s_multiverse_choices[s_idx_multiverse])); break;
+                    case 11: snprintf(val_buf, sizeof(val_buf), "< %s >", vt4_tr(s_weapon_choices[s_idx_weapon])); break;
+                    case 12: snprintf(val_buf, sizeof(val_buf), "< %s >", vt4_tr(s_bhud_choices[s_idx_bhud])); break;
+                    case 13: snprintf(val_buf, sizeof(val_buf), "< %s >", vt4_tr(s_prophys_choices[s_idx_prophys])); break;
+                    case 14: snprintf(val_buf, sizeof(val_buf), "< %s >", vt4_tr(s_touchhud_choices[s_idx_touchhud])); break;
                 }
                 r.left = (LONG)(col_x1 + 12.0f * sx);
                 r.top = (LONG)(y0 + 15.0f * sy);
@@ -1898,12 +1902,12 @@ static int handle_netplay_menu_input(int vk) {
                     s_np_port = (uint32_t)found_port;
                     s_np_delay = found_delay;
                     snprintf(s_np_feedback, sizeof(s_np_feedback),
-                             "SALA LAN ENCONTRADA: %s:%u (PULSA APLICAR)", s_np_ip, s_np_port);
+                             vt4_tr("SALA LAN ENCONTRADA: %s:%u (PULSA APLICAR)"), s_np_ip, s_np_port);
                     s_np_feedback_col = 0xFF14783C;
                     play_vt4_menu_se(5);
                 } else {
                     snprintf(s_np_feedback, sizeof(s_np_feedback),
-                             "SIN SALAS LAN EN :%u - CREA HOST EN EL OTRO EQUIPO", (unsigned)found_port);
+                             vt4_tr("SIN SALAS LAN EN :%u - CREA HOST EN EL OTRO EQUIPO"), (unsigned)found_port);
                     s_np_feedback_col = 0xFFB06808;
                     play_vt4_menu_se(4);
                 }
@@ -1928,13 +1932,13 @@ static int handle_netplay_menu_input(int vk) {
                     if (s_np_mode == 0) {
                         snprintf(s_np_feedback, sizeof(s_np_feedback), "MODO LOCAL GUARDADO");
                     } else if (s_np_mode == 1) {
-                        snprintf(s_np_feedback, sizeof(s_np_feedback), "SALA ABIERTA EN :%u - PULSA ESC Y ENTRA EN EXHIBICION", s_np_port);
+                        snprintf(s_np_feedback, sizeof(s_np_feedback), vt4_tr("SALA ABIERTA EN :%u - PULSA ESC Y ENTRA EN EXHIBICION"), s_np_port);
                     } else {
-                        snprintf(s_np_feedback, sizeof(s_np_feedback), "BUSCANDO %s:%u - PULSA ESC Y ENTRA EN EXHIBICION", s_np_ip, s_np_port);
+                        snprintf(s_np_feedback, sizeof(s_np_feedback), vt4_tr("BUSCANDO %s:%u - PULSA ESC Y ENTRA EN EXHIBICION"), s_np_ip, s_np_port);
                     }
                     s_np_feedback_col = 0xFF14783C;
                 } else {
-                    snprintf(s_np_feedback, sizeof(s_np_feedback), "ERROR AL ABRIR UDP :%u / IP '%s'", s_np_port, s_np_ip);
+                    snprintf(s_np_feedback, sizeof(s_np_feedback), vt4_tr("ERROR AL ABRIR UDP :%u / IP '%s'"), s_np_port, s_np_ip);
                     s_np_feedback_col = 0xFFC02830;
                 }
                 s_np_feedback_timer = 240;
@@ -3217,6 +3221,7 @@ static void __thiscall hk_FPCharaSelect_Update(void *self) {
 }
 
 static void *create_text_texture(void *dev, const char *text, int w, int h, int font_px, int bold, DWORD rgb_color) {
+    text = vt4_tr(text);
     if (!dev || !text) return NULL;
 
     BITMAPINFO bmi;
@@ -4464,8 +4469,8 @@ static void render_netplay_menu(void *dev) {
                     r.right = (LONG)(col_x2 - 16.0f * sx); r.bottom = (LONG)mid_y;
                     draw_font_text(g_pFont, labels[i], &r, sel ? 0xFFFFFFFF : 0xFF525462, 0);
 
-                    if (i == 0) snprintf(val, sizeof(val), "< %s >", s_mode_names[s_np_mode % 3u]);
-                    else if (i == 1) snprintf(val, sizeof(val), "[ Pulsar Enter para buscar en WiFi / LAN ]");
+                    if (i == 0) snprintf(val, sizeof(val), "< %s >", vt4_tr(s_mode_names[s_np_mode % 3u]));
+                    else if (i == 1) snprintf(val, sizeof(val), "%s", vt4_tr("[ Pulsar Enter para buscar en WiFi / LAN ]"));
                     else if (i == 2) snprintf(val, sizeof(val), "%s%s", s_np_ip, (sel && ((g_present_calls / 20u) & 1u)) ? "_" : "");
                     else if (i == 3) snprintf(val, sizeof(val), "< %u >", s_np_port);
                     else snprintf(val, sizeof(val), "< %u frames (~%ums) >", s_np_delay, s_np_delay * 16u);
@@ -4486,7 +4491,7 @@ static void render_netplay_menu(void *dev) {
             draw_font_text(g_pFont, status_buf, &r, st_col, 1);
 
             char info_buf[160];
-            snprintf(info_buf, sizeof(info_buf), "Tu IP local (para Host):  %s : %u", s_np_local_ip, s_np_port);
+            snprintf(info_buf, sizeof(info_buf), vt4_tr("Tu IP local (para Host):  %s : %u"), s_np_local_ip, s_np_port);
             r.top = (LONG)(card_y1 + 104.0f * sy); r.bottom = (LONG)(card_y1 + 136.0f * sy);
             draw_font_text(g_pFont, info_buf, &r, 0xFF2858A8, 1);
 
@@ -4544,7 +4549,7 @@ static void render_player_entry_hud(void *dev) {
         int devs = g_xi_connected_count + 1;
         if (devs > 4) devs = 4;
         snprintf(msg, sizeof(msg),
-                 "LOCAL MP (%d disp.):  P2-P4: Pulsa A / Enter para Unirse  |  Arriba/Abajo = Lado  |  A / Enter = Confirmar",
+                 vt4_tr("LOCAL MP (%d disp.):  P2-P4: Pulsa A / Enter para Unirse  |  Arriba/Abajo = Lado  |  A / Enter = Confirmar"),
                  devs);
         RECT r = { (LONG)(bx1 + 12.0f * sx), (LONG)by1, (LONG)(bx2 - 12.0f * sx), (LONG)by2 };
         draw_font_text(g_pFont, msg, &r, 0xFFEAF2FF, 1);
