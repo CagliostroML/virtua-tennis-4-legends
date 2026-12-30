@@ -1449,6 +1449,7 @@ static uint32_t g_btn_hold[256] = {0};
 static uint32_t g_nav_hold[5][6] = {{0}};
 static int g_player_entry_frames = 0;
 static int g_local_human_count = 1;
+static int g_entry_max_humans = 0; /* humans allowed on the entry screen (1 = solo, the pad stays with P1) */
 static int g_local_slot_user[4] = { 0, -1, -1, -1 };
 static int g_netplay_menu_visible = 0;
 
@@ -1744,7 +1745,7 @@ static int local_mp_get_user_input(int user, float *out_ax, float *out_ay, WORD 
         /* In FPPlayerEntry or active 2P+ match with 1 pad connected, reserve the sole pad for User 1
            so Player 1 (Keyboard) and Player 2 (Gamepad) stay 100% independent. */
         int reserve_sole_for_p2 = (g_xi_connected_count == 1 &&
-                                   (g_player_entry_frames > 0 || g_local_human_count >= 2));
+                                   ((g_player_entry_frames > 0 && g_entry_max_humans != 1) || g_local_human_count >= 2));
         if (g_xi_connected_count >= 2 && g_xi_conn[0]) {
             pad_ok = 1; ax = g_xi_ax[0]; ay = g_xi_ay[0]; btns = g_xi_btns[0];
         } else if (g_xi_connected_count == 1 && !reserve_sole_for_p2 && g_xi_sole_pad >= 0) {
@@ -1758,6 +1759,8 @@ static int local_mp_get_user_input(int user, float *out_ax, float *out_ay, WORD 
             btns |= t_btns;
             if (fabsf(t_ax) > 0.05f || fabsf(t_ay) > 0.05f) { ax = t_ax; ay = t_ay; }
         }
+    } else if (user == 1 && g_xi_connected_count == 1 && g_xi_sole_pad >= 0 && g_player_entry_frames > 0 && g_entry_max_humans == 1) {
+        /* solo entry: the only pad belongs to P1 */
     } else if (user == 1 && g_xi_connected_count == 1 && g_xi_sole_pad >= 0) {
         int p = g_xi_sole_pad;
         pad_ok = 1; ax = g_xi_ax[p]; ay = g_xi_ay[p]; btns = g_xi_btns[p];
@@ -2955,6 +2958,7 @@ static int __thiscall hk_FPPlayerEntry_IsReady(void *self) {
     if (!self) return 0;
     char *esi = *(char **)((char *)self + 0x1c);
     g_player_entry_frames = 20;
+    g_entry_max_humans = (esi && (uintptr_t)esi > 0x10000) ? *(int *)(esi + 0x08) : 0;
     xinput_poll_all();
 
     /* Sync connected pad flags (0x0082055c[0..3]) so VT4 shows all attached local devices */
@@ -4492,7 +4496,7 @@ static void render_netplay_menu(void *dev) {
 }
 
 static void render_player_entry_hud(void *dev) {
-    if (g_player_entry_frames <= 0 || g_xi_connected_count < 1 || g_menu_visible || g_netplay_menu_visible) return;
+    if (g_player_entry_frames <= 0 || g_entry_max_humans == 1 || g_xi_connected_count < 1 || g_menu_visible || g_netplay_menu_visible) return;
     if (!dev || !*(void ***)dev) return;
     init_menu_fonts(dev);
     if (!g_pFont || !g_pSprite) return;
@@ -5198,16 +5202,6 @@ static int __stdcall hk_MessageBoxA(HWND hWnd, LPCSTR lpText, LPCSTR lpCaption, 
 static int __stdcall hk_MessageBoxW(HWND hWnd, LPCWSTR lpText, LPCWSTR lpCaption, UINT uType) {
     log_msg("[VT4-Mod] MessageBoxW caught: Caption='%ls' Text='%ls'", lpCaption ? lpCaption : L"null", lpText ? lpText : L"null");
     return 1; // IDOK
-}
-
-static int __cdecl hk_MiscWindow_GetResult(int mesId) {
-    if (g_present_calls < 60) return 0;
-    static uint32_t last_mw_log = 0;
-    if (g_present_calls - last_mw_log >= 30) {
-        last_mw_log = g_present_calls;
-        log_msg("[VT4-Mod] MiscWindow::GetResult(mesId=%d/0x%x) auto-decided 1 (OK) at frame %u", mesId, mesId, g_present_calls);
-    }
-    return 1; // Confirmed / OK
 }
 
 static void __fastcall hk_AdvMode_Update(void *self) {
@@ -7036,7 +7030,8 @@ static float __thiscall hk_AnalogX(void *self, int user) {
         if (is_key_down(VK_RIGHT) || is_key_down('D')) return 1.0f;
     }
     if (xi_ok && fabsf(ax) > 0.01f) return ax;
-    if (!kbd_ok && g_xi_connected_count >= 1) return 0.0f;
+    /* the native reader takes A/X/Y for down/left/right, so A served underarm */
+    if (g_xi_connected_count >= 1) return 0.0f;
     return g_real_analog_x ? g_real_analog_x(self, user) : 0.0f;
 }
 
@@ -7049,7 +7044,8 @@ static float __thiscall hk_AnalogY(void *self, int user) {
         if (is_key_down(VK_DOWN) || is_key_down('S')) return 1.0f;
     }
     if (xi_ok && fabsf(ay) > 0.01f) return ay;
-    if (!kbd_ok && g_xi_connected_count >= 1) return 0.0f;
+    /* the native reader takes A/X/Y for down/left/right, so A served underarm */
+    if (g_xi_connected_count >= 1) return 0.0f;
     return g_real_analog_y ? g_real_analog_y(self, user) : 0.0f;
 }
 
@@ -7919,7 +7915,6 @@ static void apply_vt4_patches(void) {
     patch_bytes(0x004663e0, nops6, 6);
     log_msg("[VT4-Mod] Patched 0x004663e0: TitleLogo controller 0 check bypassed (6 NOPs)");
 
-    const uint8_t ret_true3[3] = { 0xB0, 0x01, 0xC3 };
     // 14. FPCommonLoad bypasses (disabled - let engine load assets naturally)
     // patch_bytes(0x005de970, ret_true3, 3);
     // patch_bytes(0x005e55f0, ret_true3, 3);
@@ -7929,18 +7924,8 @@ static void apply_vt4_patches(void) {
     // patch_bytes(0x0043bc20, ret_true3, 3);
     // patch_bytes(0x0043dae1, nops6, 6);
 
-    // 16. MainMenu task completion bypasses (allows natural State 1 -> 2 transition & 0x0043e730 InitButtons)
-    const uint8_t ret_true_ret8[5] = { 0xB0, 0x01, 0xC2, 0x08, 0x00 };
-    patch_bytes(0x0044da10, ret_true3, 3);
-    patch_bytes(0x0044dc10, ret_true_ret8, 5);
-    log_msg("[VT4-Mod] Patched MainMenu task completion checks at 0x44DA10, 0x44DC10");
-
-    // 18. Auto-confirm MiscWindow modal dialogs (0x0043ff50) so SaveData doesn't block
-    uint8_t jmp_mw[7] = { 0xE9, 0, 0, 0, 0, 0x90, 0x90 };
-    uint32_t rel_mw = (uint32_t)(uintptr_t)hk_MiscWindow_GetResult - (0x0043ff50 + 5);
-    memcpy(&jmp_mw[1], &rel_mw, 4);
-    patch_bytes(0x0043ff50, jmp_mw, 7);
-    log_msg("[VT4-Mod] Patched 0x0043ff50: MiscWindow::GetResult auto-decision hook installed");
+    // 16-18. Removed: forcing the sign-in/save-data checks to 'done' and auto-answering every dialog
+    // skipped the game's own 'create save data' step, so nothing was ever saved. The native sequence works.
 
     // 19. Install hooks in Loading, MainMenu and OptionMode (Ajustes) vtables
     void *hk_load = (void *)hk_Loading_Update;
