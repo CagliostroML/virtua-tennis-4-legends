@@ -25,6 +25,7 @@ static int g_has_custom_roster = 1;
 static uint32_t g_cfg_use_d3d9ex = 1;
 static uint32_t g_cfg_locale_lcid = 0x0c0a;
 static char g_cfg_locale_str[16] = "auto";
+#include "lang.h"
 static HMODULE g_hD3DX43 = NULL;
 static int g_d3dx43_attempted = 0;
 static FILE *g_log = NULL;
@@ -1064,12 +1065,14 @@ static void __attribute__((noinline)) init_menu_fonts(void *dev) {
     }
     if (g_d3dx_createtex && !g_pOptBtnUnselTex && g_game_dir[0]) {
         char btn_path[MAX_PATH];
-        snprintf(btn_path, sizeof(btn_path), "%s\\archive\\opt_btn_unsel.png", g_game_dir);
+        /* The text is part of the picture, so other languages have their own; without it the row is drawn with the font */
+        snprintf(btn_path, sizeof(btn_path), "%s\\archive\\opt_btn_unsel%s.png", g_game_dir, g_cfg_locale_lcid == 0x0c0a ? "" : "_en");
         if (FAILED(g_d3dx_createtex(dev, btn_path, &g_pOptBtnUnselTex))) g_pOptBtnUnselTex = NULL;
     }
     if (g_d3dx_createtex && !g_pOptBtnSelTex && g_game_dir[0]) {
         char btn_path[MAX_PATH];
-        snprintf(btn_path, sizeof(btn_path), "%s\\archive\\opt_btn_sel.png", g_game_dir);
+        /* The text is part of the picture, so other languages have their own; without it the row is drawn with the font */
+        snprintf(btn_path, sizeof(btn_path), "%s\\archive\\opt_btn_sel%s.png", g_game_dir, g_cfg_locale_lcid == 0x0c0a ? "" : "_en");
         if (FAILED(g_d3dx_createtex(dev, btn_path, &g_pOptBtnSelTex))) g_pOptBtnSelTex = NULL;
     }
     if (g_d3dx_createtex && !g_np_tex_attempted && g_game_dir[0]) {
@@ -1116,6 +1119,7 @@ static void __attribute__((noinline)) init_menu_fonts(void *dev) {
 }
 
 static void draw_font_text(void *pFont, const char *text, RECT *r, DWORD color, int align) {
+    text = vt4_tr(text);
     if (!pFont || !text) return;
     void **vtbl = *(void ***)pFont;
     D3DXFont_DrawTextA_t fn = (D3DXFont_DrawTextA_t)vtbl[14];
@@ -1371,21 +1375,21 @@ static void render_settings_hud(void *dev) {
                 draw_font_text(g_pFont, item_labels[i], &r, lbl_col, 0);
 
                 switch (i) {
-                    case 0: snprintf(val_buf, sizeof(val_buf), "< %s >", s_res_choices[s_idx_res].desc); break;
-                    case 1: snprintf(val_buf, sizeof(val_buf), "< %s >", s_windowed_choices[s_idx_win]); break;
-                    case 2: snprintf(val_buf, sizeof(val_buf), "< %s >", s_msaa_choices[s_idx_msaa].desc); break;
-                    case 3: snprintf(val_buf, sizeof(val_buf), "< %s >", s_vsync_choices[s_idx_vsync]); break;
-                    case 4: snprintf(val_buf, sizeof(val_buf), "< %s >", s_aniso_choices[s_idx_aniso].desc); break;
-                    case 5: snprintf(val_buf, sizeof(val_buf), "< %s >", s_postfx_choices[s_idx_postfx]); break;
-                    case 6: snprintf(val_buf, sizeof(val_buf), "< %s >", s_live_choices[s_idx_live]); break;
-                    case 7: snprintf(val_buf, sizeof(val_buf), "< %s >", s_tvcam_choices[s_idx_tvcam]); break;
-                    case 8: snprintf(val_buf, sizeof(val_buf), "< %s >", s_speed_choices[s_idx_speed].desc); break;
-                    case 9: snprintf(val_buf, sizeof(val_buf), "< %s >", s_exb_rules_choices[s_idx_exbrules].desc); break;
-                    case 10: snprintf(val_buf, sizeof(val_buf), "< %s >", s_multiverse_choices[s_idx_multiverse]); break;
-                    case 11: snprintf(val_buf, sizeof(val_buf), "< %s >", s_weapon_choices[s_idx_weapon]); break;
-                    case 12: snprintf(val_buf, sizeof(val_buf), "< %s >", s_bhud_choices[s_idx_bhud]); break;
-                    case 13: snprintf(val_buf, sizeof(val_buf), "< %s >", s_prophys_choices[s_idx_prophys]); break;
-                    case 14: snprintf(val_buf, sizeof(val_buf), "< %s >", s_touchhud_choices[s_idx_touchhud]); break;
+                    case 0: snprintf(val_buf, sizeof(val_buf), "< %s >", vt4_tr(s_res_choices[s_idx_res].desc)); break;
+                    case 1: snprintf(val_buf, sizeof(val_buf), "< %s >", vt4_tr(s_windowed_choices[s_idx_win])); break;
+                    case 2: snprintf(val_buf, sizeof(val_buf), "< %s >", vt4_tr(s_msaa_choices[s_idx_msaa].desc)); break;
+                    case 3: snprintf(val_buf, sizeof(val_buf), "< %s >", vt4_tr(s_vsync_choices[s_idx_vsync])); break;
+                    case 4: snprintf(val_buf, sizeof(val_buf), "< %s >", vt4_tr(s_aniso_choices[s_idx_aniso].desc)); break;
+                    case 5: snprintf(val_buf, sizeof(val_buf), "< %s >", vt4_tr(s_postfx_choices[s_idx_postfx])); break;
+                    case 6: snprintf(val_buf, sizeof(val_buf), "< %s >", vt4_tr(s_live_choices[s_idx_live])); break;
+                    case 7: snprintf(val_buf, sizeof(val_buf), "< %s >", vt4_tr(s_tvcam_choices[s_idx_tvcam])); break;
+                    case 8: snprintf(val_buf, sizeof(val_buf), "< %s >", vt4_tr(s_speed_choices[s_idx_speed].desc)); break;
+                    case 9: snprintf(val_buf, sizeof(val_buf), "< %s >", vt4_tr(s_exb_rules_choices[s_idx_exbrules].desc)); break;
+                    case 10: snprintf(val_buf, sizeof(val_buf), "< %s >", vt4_tr(s_multiverse_choices[s_idx_multiverse])); break;
+                    case 11: snprintf(val_buf, sizeof(val_buf), "< %s >", vt4_tr(s_weapon_choices[s_idx_weapon])); break;
+                    case 12: snprintf(val_buf, sizeof(val_buf), "< %s >", vt4_tr(s_bhud_choices[s_idx_bhud])); break;
+                    case 13: snprintf(val_buf, sizeof(val_buf), "< %s >", vt4_tr(s_prophys_choices[s_idx_prophys])); break;
+                    case 14: snprintf(val_buf, sizeof(val_buf), "< %s >", vt4_tr(s_touchhud_choices[s_idx_touchhud])); break;
                 }
                 r.left = (LONG)(col_x1 + 12.0f * sx);
                 r.top = (LONG)(y0 + 15.0f * sy);
@@ -1449,6 +1453,7 @@ static uint32_t g_btn_hold[256] = {0};
 static uint32_t g_nav_hold[5][6] = {{0}};
 static int g_player_entry_frames = 0;
 static int g_local_human_count = 1;
+static int g_entry_max_humans = 0; /* humans allowed on the entry screen (1 = solo, the pad stays with P1) */
 static int g_local_slot_user[4] = { 0, -1, -1, -1 };
 static int g_netplay_menu_visible = 0;
 
@@ -1744,7 +1749,7 @@ static int local_mp_get_user_input(int user, float *out_ax, float *out_ay, WORD 
         /* In FPPlayerEntry or active 2P+ match with 1 pad connected, reserve the sole pad for User 1
            so Player 1 (Keyboard) and Player 2 (Gamepad) stay 100% independent. */
         int reserve_sole_for_p2 = (g_xi_connected_count == 1 &&
-                                   (g_player_entry_frames > 0 || g_local_human_count >= 2));
+                                   ((g_player_entry_frames > 0 && g_entry_max_humans != 1) || g_local_human_count >= 2));
         if (g_xi_connected_count >= 2 && g_xi_conn[0]) {
             pad_ok = 1; ax = g_xi_ax[0]; ay = g_xi_ay[0]; btns = g_xi_btns[0];
         } else if (g_xi_connected_count == 1 && !reserve_sole_for_p2 && g_xi_sole_pad >= 0) {
@@ -1758,6 +1763,8 @@ static int local_mp_get_user_input(int user, float *out_ax, float *out_ay, WORD 
             btns |= t_btns;
             if (fabsf(t_ax) > 0.05f || fabsf(t_ay) > 0.05f) { ax = t_ax; ay = t_ay; }
         }
+    } else if (user == 1 && g_xi_connected_count == 1 && g_xi_sole_pad >= 0 && g_player_entry_frames > 0 && g_entry_max_humans == 1) {
+        /* solo entry: the only pad belongs to P1 */
     } else if (user == 1 && g_xi_connected_count == 1 && g_xi_sole_pad >= 0) {
         int p = g_xi_sole_pad;
         pad_ok = 1; ax = g_xi_ax[p]; ay = g_xi_ay[p]; btns = g_xi_btns[p];
@@ -1895,12 +1902,12 @@ static int handle_netplay_menu_input(int vk) {
                     s_np_port = (uint32_t)found_port;
                     s_np_delay = found_delay;
                     snprintf(s_np_feedback, sizeof(s_np_feedback),
-                             "SALA LAN ENCONTRADA: %s:%u (PULSA APLICAR)", s_np_ip, s_np_port);
+                             vt4_tr("SALA LAN ENCONTRADA: %s:%u (PULSA APLICAR)"), s_np_ip, s_np_port);
                     s_np_feedback_col = 0xFF14783C;
                     play_vt4_menu_se(5);
                 } else {
                     snprintf(s_np_feedback, sizeof(s_np_feedback),
-                             "SIN SALAS LAN EN :%u - CREA HOST EN EL OTRO EQUIPO", (unsigned)found_port);
+                             vt4_tr("SIN SALAS LAN EN :%u - CREA HOST EN EL OTRO EQUIPO"), (unsigned)found_port);
                     s_np_feedback_col = 0xFFB06808;
                     play_vt4_menu_se(4);
                 }
@@ -1925,13 +1932,13 @@ static int handle_netplay_menu_input(int vk) {
                     if (s_np_mode == 0) {
                         snprintf(s_np_feedback, sizeof(s_np_feedback), "MODO LOCAL GUARDADO");
                     } else if (s_np_mode == 1) {
-                        snprintf(s_np_feedback, sizeof(s_np_feedback), "SALA ABIERTA EN :%u - PULSA ESC Y ENTRA EN EXHIBICION", s_np_port);
+                        snprintf(s_np_feedback, sizeof(s_np_feedback), vt4_tr("SALA ABIERTA EN :%u - PULSA ESC Y ENTRA EN EXHIBICION"), s_np_port);
                     } else {
-                        snprintf(s_np_feedback, sizeof(s_np_feedback), "BUSCANDO %s:%u - PULSA ESC Y ENTRA EN EXHIBICION", s_np_ip, s_np_port);
+                        snprintf(s_np_feedback, sizeof(s_np_feedback), vt4_tr("BUSCANDO %s:%u - PULSA ESC Y ENTRA EN EXHIBICION"), s_np_ip, s_np_port);
                     }
                     s_np_feedback_col = 0xFF14783C;
                 } else {
-                    snprintf(s_np_feedback, sizeof(s_np_feedback), "ERROR AL ABRIR UDP :%u / IP '%s'", s_np_port, s_np_ip);
+                    snprintf(s_np_feedback, sizeof(s_np_feedback), vt4_tr("ERROR AL ABRIR UDP :%u / IP '%s'"), s_np_port, s_np_ip);
                     s_np_feedback_col = 0xFFC02830;
                 }
                 s_np_feedback_timer = 240;
@@ -1968,6 +1975,19 @@ static void __cdecl hk_MainMenu_OpenNetplayUI(void *dialog_cfg) {
 #define NUM_ROSTER_PAGES 4
 #define MAX_ROSTER_PLAYERS 84
 #define NUM_EXTRA_PLAYERS 46
+
+/* The game's own list has 38 entries: 26 pros, then the 8 World Tour save slots EDIT00..EDIT07 (26..33) and
+ * 4 loaded opponents (34..37). The extra roster sits on 26..83, so those 12 live on 84..95 instead; otherwise
+ * a slot resolves to a roster player, counts as empty ("New Player") and the created player is never found. */
+#define NATIVE_EDIT_FIRST  26
+#define NUM_NATIVE_EDIT    12
+#define EDIT_ID_SHIFT      (MAX_ROSTER_PLAYERS - NATIVE_EDIT_FIRST)
+#define NUM_CHARACTER_IDS  (MAX_ROSTER_PLAYERS + NUM_NATIVE_EDIT)
+
+/* Number of a created player or loaded opponent in the game's own list; every other id is returned as is. */
+static inline int native_char_id(int id) {
+    return (id >= MAX_ROSTER_PLAYERS && id < NUM_CHARACTER_IDS) ? id - EDIT_ID_SHIFT : id;
+}
 
 // Canonical mapping: grid slot [0..23] -> vanilla .fraw character card/label index
 static const uint8_t g_fraw_cell_char_id[24] = {
@@ -2230,6 +2250,11 @@ static void __thiscall hk_PlayStyle_LoadChar(void *self, int char_id) {
 typedef void (__thiscall *SetServeMotionIdFn_t)(void *self, int id1, int id2);
 static SetServeMotionIdFn_t g_real_set_serve_motion_id = NULL;
 static void __thiscall hk_SetServeMotionId(void *self, int id1, int id2) {
+    /* A created player's serve and return forms are motion table rows, not player ids */
+    if (__builtin_return_address(0) == (void *)0x005385cf) {
+        if (g_real_set_serve_motion_id) g_real_set_serve_motion_id(self, id1, id2);
+        return;
+    }
     if (id1 >= 26 && id1 < 38) id1 = (int)g_custom_anim_proxy[id1 - 26];
     else if (id1 >= 38 && id1 < MAX_ROSTER_PLAYERS) id1 = (int)g_extra_players[id1 - 38].anim_proxy;
     if (id2 >= 26 && id2 < 38) id2 = (int)g_custom_anim_proxy[id2 - 26];
@@ -2299,6 +2324,7 @@ static void *__thiscall hk_GetMotionData(void *self, int slot, int motion_id) {
 
 static int __stdcall hk_GetPlayerFlag(int id) {
     if (id >= 0 && id < MAX_ROSTER_PLAYERS) return g_player_flags[id];
+    if (id >= MAX_ROSTER_PLAYERS && id < NUM_CHARACTER_IDS) return ((const int32_t *)0x00820c18)[native_char_id(id)];
     return 200;
 }
 
@@ -2404,6 +2430,8 @@ static void __thiscall hk_Loading_SetBioCard(void *self, void *info) {
 static const char *__fastcall hk_StoLookup(void *sto_obj, void *edx, int table_id, int row_id) {
     (void)edx;
     if (!g_real_sto_lookup) return "";
+    if (g_has_custom_roster && sto_obj == g_tr_common_sto && table_id >= 0 && table_id <= 14 && row_id >= MAX_ROSTER_PLAYERS)
+        return g_real_sto_lookup(sto_obj, table_id, native_char_id(row_id));
     /* Restrict player-ID resolution and overrides strictly to player tables 0..14!
      * Tables 30..31 are 200-country IOC/name tables keyed by flag_id (must never remap row_id >= 26). */
     if (g_has_custom_roster && sto_obj == g_tr_common_sto && table_id >= 0 && table_id <= 14) {
@@ -2572,12 +2600,12 @@ static PlayerDB_StrId_t       g_real_pdb_get_short_name = NULL;
 static PlayerDB_FStrOut_t     g_real_pdb_get_voice_se = NULL;
 static PlayerDB_ModelPrefix_t g_real_pdb_get_model_prefix = NULL;
 
-static int __cdecl hk_PlayerDB_GetCount(void) { return MAX_ROSTER_PLAYERS; }
+static int __cdecl hk_PlayerDB_GetCount(void) { return NUM_CHARACTER_IDS; }
 
 static const char *__cdecl hk_PlayerDB_GetCode(int id) {
     if (id >= 26 && id < 38) return g_custom_codes[id - 26];
     if (id >= 38 && id < MAX_ROSTER_PLAYERS) return g_extra_players[id - 38].code;
-    return g_real_pdb_get_code ? g_real_pdb_get_code(id) : "FED";
+    return g_real_pdb_get_code ? g_real_pdb_get_code(native_char_id(id)) : "FED";
 }
 
 static int __cdecl hk_PlayerDB_FindByCode(const char *code) {
@@ -2589,7 +2617,8 @@ static int __cdecl hk_PlayerDB_FindByCode(const char *code) {
             if (_stricmp(code, g_extra_players[i].code) == 0) return 38 + i;
         }
     }
-    return g_real_pdb_find_by_code ? g_real_pdb_find_by_code(code) : 0;
+    int id = g_real_pdb_find_by_code ? g_real_pdb_find_by_code(code) : 0;
+    return id >= NATIVE_EDIT_FIRST ? id + EDIT_ID_SHIFT : id;
 }
 
 static uint8_t __cdecl hk_PlayerDB_IsMan(int id) {
@@ -2600,7 +2629,7 @@ static uint8_t __cdecl hk_PlayerDB_IsMan(int id) {
 
 static int __cdecl hk_PlayerDB_GetType(int id) {
     if (id >= 26 && id < MAX_ROSTER_PLAYERS) return 0;
-    return g_real_pdb_get_type ? g_real_pdb_get_type(id) : 0;
+    return g_real_pdb_get_type ? g_real_pdb_get_type(native_char_id(id)) : 0;
 }
 
 static void *__cdecl hk_PlayerDB_GetStyleName(void *out_fstr, int id) {
@@ -2630,19 +2659,19 @@ static int __cdecl hk_PlayerDB_GetStyleEnum(int id) {
 
 static uint8_t __cdecl hk_PlayerDB_IsType3(int id) {
     if (id >= 26 && id < MAX_ROSTER_PLAYERS) return 0;
-    return g_real_pdb_is_type3 ? g_real_pdb_is_type3(id) : 0;
+    return g_real_pdb_is_type3 ? g_real_pdb_is_type3(native_char_id(id)) : 0;
 }
 
 static const char *__cdecl hk_PlayerDB_GetHeight(int id) {
     if (id >= 26 && id < 38) return g_custom_height_cm[id - 26];
     if (id >= 38 && id < MAX_ROSTER_PLAYERS) return g_extra_players[id - 38].height;
-    return g_real_pdb_get_height ? g_real_pdb_get_height(id) : "180";
+    return g_real_pdb_get_height ? g_real_pdb_get_height(native_char_id(id)) : "180";
 }
 
 static const char *__cdecl hk_PlayerDB_GetWeight(int id) {
     if (id >= 26 && id < 38) return g_custom_weight_kg[id - 26];
     if (id >= 38 && id < MAX_ROSTER_PLAYERS) return g_extra_players[id - 38].weight;
-    return g_real_pdb_get_weight ? g_real_pdb_get_weight(id) : "75";
+    return g_real_pdb_get_weight ? g_real_pdb_get_weight(native_char_id(id)) : "75";
 }
 
 static uint8_t __cdecl hk_PlayerDB_GetBackHand2H(int id) {
@@ -2681,7 +2710,7 @@ static uint8_t __cdecl hk_SwingBuild_GetBackHand2H(int proxy_id) {
 
 static int __thiscall hk_AI_GetCharIdProxy(void *player_obj) {
     int id = ((Player_GetCharId_t)0x00594ff0)(player_obj);
-    return resolve_custom_playstyle_proxy(id);
+    return native_char_id(resolve_custom_playstyle_proxy(id));
 }
 
 static uint8_t __cdecl hk_PlayerDB_GetLefty(int id) {
@@ -2697,13 +2726,13 @@ static int __cdecl hk_PlayerDB_GetTension(int id) {
 
 static int __cdecl hk_PlayerDB_GetWtDblsPt(int id) {
     if (id >= 26 && id < MAX_ROSTER_PLAYERS) return 3500;
-    return g_real_pdb_get_wtdbls ? g_real_pdb_get_wtdbls(id) : 3500;
+    return g_real_pdb_get_wtdbls ? g_real_pdb_get_wtdbls(native_char_id(id)) : 3500;
 }
 
 static const char *__cdecl hk_PlayerDB_GetShortName(int id) {
     if (id >= 26 && id < 38) return g_custom_short_upper[id - 26];
     if (id >= 38 && id < MAX_ROSTER_PLAYERS) return g_extra_players[id - 38].short_name;
-    return g_real_pdb_get_short_name ? g_real_pdb_get_short_name(id) : "";
+    return g_real_pdb_get_short_name ? g_real_pdb_get_short_name(native_char_id(id)) : "";
 }
 
 static void *__cdecl hk_PlayerDB_GetVoiceSE(void *out_fstr, int id) {
@@ -2735,20 +2764,21 @@ static uint8_t __cdecl hk_PlayerDB_GetModelPrefix(void *sb, int id) {
         ((StringBuilder_Append_t)0x004157b0)(sb, buf);
         return 0;
     }
-    return g_real_pdb_get_model_prefix ? g_real_pdb_get_model_prefix(sb, id) : 0;
+    return g_real_pdb_get_model_prefix ? g_real_pdb_get_model_prefix(sb, native_char_id(id)) : 0;
 }
 
 static const char *__fastcall hk_ModelSdo_GetAuthor(void *fwdb, void *edx, int row) {
     int id = row - 0x4c;
     if (id >= 26 && id < 38) return g_custom_author[id - 26];
     if (id >= 38 && id < MAX_ROSTER_PLAYERS) return g_extra_players[id - 38].author;
-    return ((FwDB_GetStr_t)0x00625340)(fwdb, row);
+    return ((FwDB_GetStr_t)0x00625340)(fwdb, native_char_id(id) + 0x4c);
 }
 
 static float __fastcall hk_ServeMin_GetFloat(void *fwdb, void *edx, int row) {
     int id = row - 0x98;
     if (id >= 26 && id < 38) row = (int)g_custom_playstyle_proxy[id - 26] + 0x98;
     else if (id >= 38 && id < MAX_ROSTER_PLAYERS) row = (int)g_extra_players[id - 38].playstyle_proxy + 0x98;
+    else row = native_char_id(id) + 0x98;
     return ((FwDB_GetFloat_t)0x006252e0)(fwdb, row);
 }
 
@@ -2758,6 +2788,7 @@ static float __fastcall hk_ServeMax_GetFloat(void *fwdb, void *edx, int row) {
         return g_custom_player_stats[id - CUSTOM_STATS_FIRST_ID].serve_max_kmh;
     }
     if (id >= 38 && id < MAX_ROSTER_PLAYERS) row = (int)g_extra_players[id - 38].playstyle_proxy + 0xbe;
+    else row = native_char_id(id) + 0xbe;
     return ((FwDB_GetFloat_t)0x006252e0)(fwdb, row);
 }
 
@@ -2955,6 +2986,7 @@ static int __thiscall hk_FPPlayerEntry_IsReady(void *self) {
     if (!self) return 0;
     char *esi = *(char **)((char *)self + 0x1c);
     g_player_entry_frames = 20;
+    g_entry_max_humans = (esi && (uintptr_t)esi > 0x10000) ? *(int *)(esi + 0x08) : 0;
     xinput_poll_all();
 
     /* Sync connected pad flags (0x0082055c[0..3]) so VT4 shows all attached local devices */
@@ -3189,6 +3221,7 @@ static void __thiscall hk_FPCharaSelect_Update(void *self) {
 }
 
 static void *create_text_texture(void *dev, const char *text, int w, int h, int font_px, int bold, DWORD rgb_color) {
+    text = vt4_tr(text);
     if (!dev || !text) return NULL;
 
     BITMAPINFO bmi;
@@ -4436,8 +4469,8 @@ static void render_netplay_menu(void *dev) {
                     r.right = (LONG)(col_x2 - 16.0f * sx); r.bottom = (LONG)mid_y;
                     draw_font_text(g_pFont, labels[i], &r, sel ? 0xFFFFFFFF : 0xFF525462, 0);
 
-                    if (i == 0) snprintf(val, sizeof(val), "< %s >", s_mode_names[s_np_mode % 3u]);
-                    else if (i == 1) snprintf(val, sizeof(val), "[ Pulsar Enter para buscar en WiFi / LAN ]");
+                    if (i == 0) snprintf(val, sizeof(val), "< %s >", vt4_tr(s_mode_names[s_np_mode % 3u]));
+                    else if (i == 1) snprintf(val, sizeof(val), "%s", vt4_tr("[ Pulsar Enter para buscar en WiFi / LAN ]"));
                     else if (i == 2) snprintf(val, sizeof(val), "%s%s", s_np_ip, (sel && ((g_present_calls / 20u) & 1u)) ? "_" : "");
                     else if (i == 3) snprintf(val, sizeof(val), "< %u >", s_np_port);
                     else snprintf(val, sizeof(val), "< %u frames (~%ums) >", s_np_delay, s_np_delay * 16u);
@@ -4458,7 +4491,7 @@ static void render_netplay_menu(void *dev) {
             draw_font_text(g_pFont, status_buf, &r, st_col, 1);
 
             char info_buf[160];
-            snprintf(info_buf, sizeof(info_buf), "Tu IP local (para Host):  %s : %u", s_np_local_ip, s_np_port);
+            snprintf(info_buf, sizeof(info_buf), vt4_tr("Tu IP local (para Host):  %s : %u"), s_np_local_ip, s_np_port);
             r.top = (LONG)(card_y1 + 104.0f * sy); r.bottom = (LONG)(card_y1 + 136.0f * sy);
             draw_font_text(g_pFont, info_buf, &r, 0xFF2858A8, 1);
 
@@ -4492,7 +4525,7 @@ static void render_netplay_menu(void *dev) {
 }
 
 static void render_player_entry_hud(void *dev) {
-    if (g_player_entry_frames <= 0 || g_xi_connected_count < 1 || g_menu_visible || g_netplay_menu_visible) return;
+    if (g_player_entry_frames <= 0 || g_entry_max_humans == 1 || g_xi_connected_count < 1 || g_menu_visible || g_netplay_menu_visible) return;
     if (!dev || !*(void ***)dev) return;
     init_menu_fonts(dev);
     if (!g_pFont || !g_pSprite) return;
@@ -4516,7 +4549,7 @@ static void render_player_entry_hud(void *dev) {
         int devs = g_xi_connected_count + 1;
         if (devs > 4) devs = 4;
         snprintf(msg, sizeof(msg),
-                 "LOCAL MP (%d disp.):  P2-P4: Pulsa A / Enter para Unirse  |  Arriba/Abajo = Lado  |  A / Enter = Confirmar",
+                 vt4_tr("LOCAL MP (%d disp.):  P2-P4: Pulsa A / Enter para Unirse  |  Arriba/Abajo = Lado  |  A / Enter = Confirmar"),
                  devs);
         RECT r = { (LONG)(bx1 + 12.0f * sx), (LONG)by1, (LONG)(bx2 - 12.0f * sx), (LONG)by2 };
         draw_font_text(g_pFont, msg, &r, 0xFFEAF2FF, 1);
@@ -5200,16 +5233,6 @@ static int __stdcall hk_MessageBoxW(HWND hWnd, LPCWSTR lpText, LPCWSTR lpCaption
     return 1; // IDOK
 }
 
-static int __cdecl hk_MiscWindow_GetResult(int mesId) {
-    if (g_present_calls < 60) return 0;
-    static uint32_t last_mw_log = 0;
-    if (g_present_calls - last_mw_log >= 30) {
-        last_mw_log = g_present_calls;
-        log_msg("[VT4-Mod] MiscWindow::GetResult(mesId=%d/0x%x) auto-decided 1 (OK) at frame %u", mesId, mesId, g_present_calls);
-    }
-    return 1; // Confirmed / OK
-}
-
 static void __fastcall hk_AdvMode_Update(void *self) {
     if (!g_title_started) {
         g_title_started = 1;
@@ -5276,19 +5299,6 @@ static void __fastcall hk_MainMenu_Update(void *self) {
         log_msg("[VT4-Mod] MainMenu::Update frame %u: state=%u subtask=%d carousel=%p vtbl=%p [0x30]=%d [0x2c]=%d",
                 g_present_calls, *pState, (int)subtask, carousel, carousel_vtbl,
                 *(uint8_t *)((char *)carousel + 0x30), *(int *)((char *)carousel + 0x2c));
-    }
-
-    // Fallback: If still in State 1 after frame 260 on boot, call InitButtons (0x0043e730) properly
-    static int g_menu_inited_once = 0;
-    if (!g_menu_inited_once && *pState == 1 && g_present_calls > 260 && g_present_calls < 400) {
-        g_menu_inited_once = 1;
-        log_msg("[VT4-Mod] Fallback: invoking MainMenu::InitButtons (0x0043e730) at frame %u...", g_present_calls);
-        typedef void (__thiscall *InitButtons_t)(void *self, uint32_t sel, uint32_t flag);
-        InitButtons_t init_btn = (InitButtons_t)0x0043e730;
-        uint32_t sel = *(uint32_t *)((char *)self + 0xf60);
-        *pState = 2;
-        init_btn(self, sel, 1);
-        log_msg("[VT4-Mod] MainMenu advanced to state 2 with buttons initialized cleanly!");
     }
 
     typedef void (__thiscall *Orig_t)(void *self);
@@ -7036,7 +7046,8 @@ static float __thiscall hk_AnalogX(void *self, int user) {
         if (is_key_down(VK_RIGHT) || is_key_down('D')) return 1.0f;
     }
     if (xi_ok && fabsf(ax) > 0.01f) return ax;
-    if (!kbd_ok && g_xi_connected_count >= 1) return 0.0f;
+    /* the native reader takes A/X/Y for down/left/right, so A served underarm */
+    if (g_xi_connected_count >= 1) return 0.0f;
     return g_real_analog_x ? g_real_analog_x(self, user) : 0.0f;
 }
 
@@ -7049,7 +7060,8 @@ static float __thiscall hk_AnalogY(void *self, int user) {
         if (is_key_down(VK_DOWN) || is_key_down('S')) return 1.0f;
     }
     if (xi_ok && fabsf(ay) > 0.01f) return ay;
-    if (!kbd_ok && g_xi_connected_count >= 1) return 0.0f;
+    /* the native reader takes A/X/Y for down/left/right, so A served underarm */
+    if (g_xi_connected_count >= 1) return 0.0f;
     return g_real_analog_y ? g_real_analog_y(self, user) : 0.0f;
 }
 
@@ -7785,10 +7797,33 @@ static void apply_vt4_patches(void) {
         // Extend hardcoded pro-count bounds (0x1a -> 0x3b = 59) in PlayerDB helpers and CharaSelect
         {
             const uint8_t max_ps = (uint8_t)MAX_ROSTER_PLAYERS;
-            static const uint32_t db_cap_imm8[9] = {
-                0x00533403, 0x00533533, 0x00533677, 0x005338a3, 0x005339b3, 0x00533a89, 0x00533b32, 0x005df6a5, 0x005b9960
+            static const uint32_t db_cap_imm8[8] = {
+                0x00533403, 0x00533533, 0x00533677, 0x005338a3, 0x005339b3, 0x00533a89, 0x00533b32, 0x005df6a5
             };
-            for (int i = 0; i < 9; i++) patch_bytes(db_cap_imm8[i], &max_ps, 1);
+            for (int i = 0; i < 8; i++) patch_bytes(db_cap_imm8[i], &max_ps, 1);
+            // Move the game's created players and loaded opponents from ids 26..37 to 84..95 (see NATIVE_EDIT_FIRST)
+            static const struct { uint32_t insn; uint8_t old_imm, new_imm; } edit_id_imm8[] = {
+                { 0x00533421, 0x22, 0x22 + EDIT_ID_SHIFT }, { 0x00533560, 0x22, 0x22 + EDIT_ID_SHIFT },
+                { 0x00533755, 0x22, 0x22 + EDIT_ID_SHIFT }, { 0x005338c6, 0x22, 0x22 + EDIT_ID_SHIFT },
+                { 0x005339d3, 0x22, 0x22 + EDIT_ID_SHIFT }, { 0x00533b50, 0x22, 0x22 + EDIT_ID_SHIFT },
+                { 0x0053346c, 0xde, 0xde - EDIT_ID_SHIFT }, { 0x005335cf, 0xde, 0xde - EDIT_ID_SHIFT },
+                { 0x0053379c, 0xde, 0xde - EDIT_ID_SHIFT }, { 0x00533915, 0xde, 0xde - EDIT_ID_SHIFT },
+                { 0x00533a22, 0xde, 0xde - EDIT_ID_SHIFT }, { 0x00533bb3, 0xde, 0xde - EDIT_ID_SHIFT },
+                { 0x00533c1b, 0xde, 0xde - EDIT_ID_SHIFT }, { 0x00533c6b, 0xde, 0xde - EDIT_ID_SHIFT },
+                { 0x00533cbb, 0xde, 0xde - EDIT_ID_SHIFT }, { 0x00533d0c, 0xde, 0xde - EDIT_ID_SHIFT },
+                { 0x00533d7b, 0xde, 0xde - EDIT_ID_SHIFT }, { 0x0053aea6, 0x22, 0x22 + EDIT_ID_SHIFT },
+                { 0x0053b00c, 0x22, 0x22 + EDIT_ID_SHIFT }, { 0x004474e9, 0xe6, 0xe6 - EDIT_ID_SHIFT },
+                { 0x005df5b8, 0x1a, 0x1a + EDIT_ID_SHIFT }, { 0x005df72d, 0x1a, 0x1a + EDIT_ID_SHIFT },
+                { 0x005dfc4e, 0x1a, 0x1a + EDIT_ID_SHIFT }, { 0x005e05e5, 0x1a, 0x1a + EDIT_ID_SHIFT },
+                { 0x006083ec, 0x1a, 0x1a + EDIT_ID_SHIFT }, { 0x005bbddf, 0x26, NUM_CHARACTER_IDS },
+                { 0x005b995e, 0x26, NUM_CHARACTER_IDS }, { 0x005e0f27, 0x61, 0x61 + EDIT_ID_SHIFT },
+                { 0x0050be1b, 0x1a, 0x1a + EDIT_ID_SHIFT },
+            };
+            for (size_t i = 0; i < sizeof(edit_id_imm8) / sizeof(edit_id_imm8[0]); i++) {
+                uint32_t at = edit_id_imm8[i].insn + 2;
+                if (*(const uint8_t *)at == edit_id_imm8[i].old_imm) patch_bytes(at, &edit_id_imm8[i].new_imm, 1);
+                else log_msg("[VT4-Mod] WARNING: created-player id patch mismatch at 0x%08x", (unsigned)at);
+            }
             // Prevent GetFinalSelectedCharId (0x005dff30) from hijacking char_id 26 (Alcaraz) into edit_slot + 26 = 25
             const uint8_t jmp_op = 0xEB;
             patch_bytes(0x005dff33, &jmp_op, 1);
@@ -7919,7 +7954,6 @@ static void apply_vt4_patches(void) {
     patch_bytes(0x004663e0, nops6, 6);
     log_msg("[VT4-Mod] Patched 0x004663e0: TitleLogo controller 0 check bypassed (6 NOPs)");
 
-    const uint8_t ret_true3[3] = { 0xB0, 0x01, 0xC3 };
     // 14. FPCommonLoad bypasses (disabled - let engine load assets naturally)
     // patch_bytes(0x005de970, ret_true3, 3);
     // patch_bytes(0x005e55f0, ret_true3, 3);
@@ -7929,18 +7963,8 @@ static void apply_vt4_patches(void) {
     // patch_bytes(0x0043bc20, ret_true3, 3);
     // patch_bytes(0x0043dae1, nops6, 6);
 
-    // 16. MainMenu task completion bypasses (allows natural State 1 -> 2 transition & 0x0043e730 InitButtons)
-    const uint8_t ret_true_ret8[5] = { 0xB0, 0x01, 0xC2, 0x08, 0x00 };
-    patch_bytes(0x0044da10, ret_true3, 3);
-    patch_bytes(0x0044dc10, ret_true_ret8, 5);
-    log_msg("[VT4-Mod] Patched MainMenu task completion checks at 0x44DA10, 0x44DC10");
-
-    // 18. Auto-confirm MiscWindow modal dialogs (0x0043ff50) so SaveData doesn't block
-    uint8_t jmp_mw[7] = { 0xE9, 0, 0, 0, 0, 0x90, 0x90 };
-    uint32_t rel_mw = (uint32_t)(uintptr_t)hk_MiscWindow_GetResult - (0x0043ff50 + 5);
-    memcpy(&jmp_mw[1], &rel_mw, 4);
-    patch_bytes(0x0043ff50, jmp_mw, 7);
-    log_msg("[VT4-Mod] Patched 0x0043ff50: MiscWindow::GetResult auto-decision hook installed");
+    // 16-18. Removed: forcing the sign-in/save-data checks to 'done' and auto-answering every dialog
+    // skipped the game's own 'create save data' step, so nothing was ever saved. The native sequence works.
 
     // 19. Install hooks in Loading, MainMenu and OptionMode (Ajustes) vtables
     void *hk_load = (void *)hk_Loading_Update;
