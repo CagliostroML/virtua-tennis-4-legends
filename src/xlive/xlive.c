@@ -1972,6 +1972,19 @@ static void __cdecl hk_MainMenu_OpenNetplayUI(void *dialog_cfg) {
 #define MAX_ROSTER_PLAYERS 84
 #define NUM_EXTRA_PLAYERS 46
 
+/* The game's own list has 38 entries: 26 pros, then the 8 World Tour save slots EDIT00..EDIT07 (26..33) and
+ * 4 loaded opponents (34..37). The extra roster sits on 26..83, so those 12 live on 84..95 instead; otherwise
+ * a slot resolves to a roster player, counts as empty ("New Player") and the created player is never found. */
+#define NATIVE_EDIT_FIRST  26
+#define NUM_NATIVE_EDIT    12
+#define EDIT_ID_SHIFT      (MAX_ROSTER_PLAYERS - NATIVE_EDIT_FIRST)
+#define NUM_CHARACTER_IDS  (MAX_ROSTER_PLAYERS + NUM_NATIVE_EDIT)
+
+/* Number of a created player or loaded opponent in the game's own list; every other id is returned as is. */
+static inline int native_char_id(int id) {
+    return (id >= MAX_ROSTER_PLAYERS && id < NUM_CHARACTER_IDS) ? id - EDIT_ID_SHIFT : id;
+}
+
 // Canonical mapping: grid slot [0..23] -> vanilla .fraw character card/label index
 static const uint8_t g_fraw_cell_char_id[24] = {
      0,  2,  3,   // Row 0
@@ -2233,6 +2246,11 @@ static void __thiscall hk_PlayStyle_LoadChar(void *self, int char_id) {
 typedef void (__thiscall *SetServeMotionIdFn_t)(void *self, int id1, int id2);
 static SetServeMotionIdFn_t g_real_set_serve_motion_id = NULL;
 static void __thiscall hk_SetServeMotionId(void *self, int id1, int id2) {
+    /* A created player's serve and return forms are motion table rows, not player ids */
+    if (__builtin_return_address(0) == (void *)0x005385cf) {
+        if (g_real_set_serve_motion_id) g_real_set_serve_motion_id(self, id1, id2);
+        return;
+    }
     if (id1 >= 26 && id1 < 38) id1 = (int)g_custom_anim_proxy[id1 - 26];
     else if (id1 >= 38 && id1 < MAX_ROSTER_PLAYERS) id1 = (int)g_extra_players[id1 - 38].anim_proxy;
     if (id2 >= 26 && id2 < 38) id2 = (int)g_custom_anim_proxy[id2 - 26];
@@ -2302,6 +2320,7 @@ static void *__thiscall hk_GetMotionData(void *self, int slot, int motion_id) {
 
 static int __stdcall hk_GetPlayerFlag(int id) {
     if (id >= 0 && id < MAX_ROSTER_PLAYERS) return g_player_flags[id];
+    if (id >= MAX_ROSTER_PLAYERS && id < NUM_CHARACTER_IDS) return ((const int32_t *)0x00820c18)[native_char_id(id)];
     return 200;
 }
 
@@ -2407,6 +2426,8 @@ static void __thiscall hk_Loading_SetBioCard(void *self, void *info) {
 static const char *__fastcall hk_StoLookup(void *sto_obj, void *edx, int table_id, int row_id) {
     (void)edx;
     if (!g_real_sto_lookup) return "";
+    if (g_has_custom_roster && sto_obj == g_tr_common_sto && table_id >= 0 && table_id <= 14 && row_id >= MAX_ROSTER_PLAYERS)
+        return g_real_sto_lookup(sto_obj, table_id, native_char_id(row_id));
     /* Restrict player-ID resolution and overrides strictly to player tables 0..14!
      * Tables 30..31 are 200-country IOC/name tables keyed by flag_id (must never remap row_id >= 26). */
     if (g_has_custom_roster && sto_obj == g_tr_common_sto && table_id >= 0 && table_id <= 14) {
@@ -2575,12 +2596,12 @@ static PlayerDB_StrId_t       g_real_pdb_get_short_name = NULL;
 static PlayerDB_FStrOut_t     g_real_pdb_get_voice_se = NULL;
 static PlayerDB_ModelPrefix_t g_real_pdb_get_model_prefix = NULL;
 
-static int __cdecl hk_PlayerDB_GetCount(void) { return MAX_ROSTER_PLAYERS; }
+static int __cdecl hk_PlayerDB_GetCount(void) { return NUM_CHARACTER_IDS; }
 
 static const char *__cdecl hk_PlayerDB_GetCode(int id) {
     if (id >= 26 && id < 38) return g_custom_codes[id - 26];
     if (id >= 38 && id < MAX_ROSTER_PLAYERS) return g_extra_players[id - 38].code;
-    return g_real_pdb_get_code ? g_real_pdb_get_code(id) : "FED";
+    return g_real_pdb_get_code ? g_real_pdb_get_code(native_char_id(id)) : "FED";
 }
 
 static int __cdecl hk_PlayerDB_FindByCode(const char *code) {
@@ -2592,7 +2613,8 @@ static int __cdecl hk_PlayerDB_FindByCode(const char *code) {
             if (_stricmp(code, g_extra_players[i].code) == 0) return 38 + i;
         }
     }
-    return g_real_pdb_find_by_code ? g_real_pdb_find_by_code(code) : 0;
+    int id = g_real_pdb_find_by_code ? g_real_pdb_find_by_code(code) : 0;
+    return id >= NATIVE_EDIT_FIRST ? id + EDIT_ID_SHIFT : id;
 }
 
 static uint8_t __cdecl hk_PlayerDB_IsMan(int id) {
@@ -2603,7 +2625,7 @@ static uint8_t __cdecl hk_PlayerDB_IsMan(int id) {
 
 static int __cdecl hk_PlayerDB_GetType(int id) {
     if (id >= 26 && id < MAX_ROSTER_PLAYERS) return 0;
-    return g_real_pdb_get_type ? g_real_pdb_get_type(id) : 0;
+    return g_real_pdb_get_type ? g_real_pdb_get_type(native_char_id(id)) : 0;
 }
 
 static void *__cdecl hk_PlayerDB_GetStyleName(void *out_fstr, int id) {
@@ -2633,19 +2655,19 @@ static int __cdecl hk_PlayerDB_GetStyleEnum(int id) {
 
 static uint8_t __cdecl hk_PlayerDB_IsType3(int id) {
     if (id >= 26 && id < MAX_ROSTER_PLAYERS) return 0;
-    return g_real_pdb_is_type3 ? g_real_pdb_is_type3(id) : 0;
+    return g_real_pdb_is_type3 ? g_real_pdb_is_type3(native_char_id(id)) : 0;
 }
 
 static const char *__cdecl hk_PlayerDB_GetHeight(int id) {
     if (id >= 26 && id < 38) return g_custom_height_cm[id - 26];
     if (id >= 38 && id < MAX_ROSTER_PLAYERS) return g_extra_players[id - 38].height;
-    return g_real_pdb_get_height ? g_real_pdb_get_height(id) : "180";
+    return g_real_pdb_get_height ? g_real_pdb_get_height(native_char_id(id)) : "180";
 }
 
 static const char *__cdecl hk_PlayerDB_GetWeight(int id) {
     if (id >= 26 && id < 38) return g_custom_weight_kg[id - 26];
     if (id >= 38 && id < MAX_ROSTER_PLAYERS) return g_extra_players[id - 38].weight;
-    return g_real_pdb_get_weight ? g_real_pdb_get_weight(id) : "75";
+    return g_real_pdb_get_weight ? g_real_pdb_get_weight(native_char_id(id)) : "75";
 }
 
 static uint8_t __cdecl hk_PlayerDB_GetBackHand2H(int id) {
@@ -2684,7 +2706,7 @@ static uint8_t __cdecl hk_SwingBuild_GetBackHand2H(int proxy_id) {
 
 static int __thiscall hk_AI_GetCharIdProxy(void *player_obj) {
     int id = ((Player_GetCharId_t)0x00594ff0)(player_obj);
-    return resolve_custom_playstyle_proxy(id);
+    return native_char_id(resolve_custom_playstyle_proxy(id));
 }
 
 static uint8_t __cdecl hk_PlayerDB_GetLefty(int id) {
@@ -2700,13 +2722,13 @@ static int __cdecl hk_PlayerDB_GetTension(int id) {
 
 static int __cdecl hk_PlayerDB_GetWtDblsPt(int id) {
     if (id >= 26 && id < MAX_ROSTER_PLAYERS) return 3500;
-    return g_real_pdb_get_wtdbls ? g_real_pdb_get_wtdbls(id) : 3500;
+    return g_real_pdb_get_wtdbls ? g_real_pdb_get_wtdbls(native_char_id(id)) : 3500;
 }
 
 static const char *__cdecl hk_PlayerDB_GetShortName(int id) {
     if (id >= 26 && id < 38) return g_custom_short_upper[id - 26];
     if (id >= 38 && id < MAX_ROSTER_PLAYERS) return g_extra_players[id - 38].short_name;
-    return g_real_pdb_get_short_name ? g_real_pdb_get_short_name(id) : "";
+    return g_real_pdb_get_short_name ? g_real_pdb_get_short_name(native_char_id(id)) : "";
 }
 
 static void *__cdecl hk_PlayerDB_GetVoiceSE(void *out_fstr, int id) {
@@ -2738,20 +2760,21 @@ static uint8_t __cdecl hk_PlayerDB_GetModelPrefix(void *sb, int id) {
         ((StringBuilder_Append_t)0x004157b0)(sb, buf);
         return 0;
     }
-    return g_real_pdb_get_model_prefix ? g_real_pdb_get_model_prefix(sb, id) : 0;
+    return g_real_pdb_get_model_prefix ? g_real_pdb_get_model_prefix(sb, native_char_id(id)) : 0;
 }
 
 static const char *__fastcall hk_ModelSdo_GetAuthor(void *fwdb, void *edx, int row) {
     int id = row - 0x4c;
     if (id >= 26 && id < 38) return g_custom_author[id - 26];
     if (id >= 38 && id < MAX_ROSTER_PLAYERS) return g_extra_players[id - 38].author;
-    return ((FwDB_GetStr_t)0x00625340)(fwdb, row);
+    return ((FwDB_GetStr_t)0x00625340)(fwdb, native_char_id(id) + 0x4c);
 }
 
 static float __fastcall hk_ServeMin_GetFloat(void *fwdb, void *edx, int row) {
     int id = row - 0x98;
     if (id >= 26 && id < 38) row = (int)g_custom_playstyle_proxy[id - 26] + 0x98;
     else if (id >= 38 && id < MAX_ROSTER_PLAYERS) row = (int)g_extra_players[id - 38].playstyle_proxy + 0x98;
+    else row = native_char_id(id) + 0x98;
     return ((FwDB_GetFloat_t)0x006252e0)(fwdb, row);
 }
 
@@ -2761,6 +2784,7 @@ static float __fastcall hk_ServeMax_GetFloat(void *fwdb, void *edx, int row) {
         return g_custom_player_stats[id - CUSTOM_STATS_FIRST_ID].serve_max_kmh;
     }
     if (id >= 38 && id < MAX_ROSTER_PLAYERS) row = (int)g_extra_players[id - 38].playstyle_proxy + 0xbe;
+    else row = native_char_id(id) + 0xbe;
     return ((FwDB_GetFloat_t)0x006252e0)(fwdb, row);
 }
 
@@ -5272,19 +5296,6 @@ static void __fastcall hk_MainMenu_Update(void *self) {
                 *(uint8_t *)((char *)carousel + 0x30), *(int *)((char *)carousel + 0x2c));
     }
 
-    // Fallback: If still in State 1 after frame 260 on boot, call InitButtons (0x0043e730) properly
-    static int g_menu_inited_once = 0;
-    if (!g_menu_inited_once && *pState == 1 && g_present_calls > 260 && g_present_calls < 400) {
-        g_menu_inited_once = 1;
-        log_msg("[VT4-Mod] Fallback: invoking MainMenu::InitButtons (0x0043e730) at frame %u...", g_present_calls);
-        typedef void (__thiscall *InitButtons_t)(void *self, uint32_t sel, uint32_t flag);
-        InitButtons_t init_btn = (InitButtons_t)0x0043e730;
-        uint32_t sel = *(uint32_t *)((char *)self + 0xf60);
-        *pState = 2;
-        init_btn(self, sel, 1);
-        log_msg("[VT4-Mod] MainMenu advanced to state 2 with buttons initialized cleanly!");
-    }
-
     typedef void (__thiscall *Orig_t)(void *self);
     Orig_t orig = (Orig_t)0x0043ed20;
     orig(self);
@@ -7781,10 +7792,33 @@ static void apply_vt4_patches(void) {
         // Extend hardcoded pro-count bounds (0x1a -> 0x3b = 59) in PlayerDB helpers and CharaSelect
         {
             const uint8_t max_ps = (uint8_t)MAX_ROSTER_PLAYERS;
-            static const uint32_t db_cap_imm8[9] = {
-                0x00533403, 0x00533533, 0x00533677, 0x005338a3, 0x005339b3, 0x00533a89, 0x00533b32, 0x005df6a5, 0x005b9960
+            static const uint32_t db_cap_imm8[8] = {
+                0x00533403, 0x00533533, 0x00533677, 0x005338a3, 0x005339b3, 0x00533a89, 0x00533b32, 0x005df6a5
             };
-            for (int i = 0; i < 9; i++) patch_bytes(db_cap_imm8[i], &max_ps, 1);
+            for (int i = 0; i < 8; i++) patch_bytes(db_cap_imm8[i], &max_ps, 1);
+            // Move the game's created players and loaded opponents from ids 26..37 to 84..95 (see NATIVE_EDIT_FIRST)
+            static const struct { uint32_t insn; uint8_t old_imm, new_imm; } edit_id_imm8[] = {
+                { 0x00533421, 0x22, 0x22 + EDIT_ID_SHIFT }, { 0x00533560, 0x22, 0x22 + EDIT_ID_SHIFT },
+                { 0x00533755, 0x22, 0x22 + EDIT_ID_SHIFT }, { 0x005338c6, 0x22, 0x22 + EDIT_ID_SHIFT },
+                { 0x005339d3, 0x22, 0x22 + EDIT_ID_SHIFT }, { 0x00533b50, 0x22, 0x22 + EDIT_ID_SHIFT },
+                { 0x0053346c, 0xde, 0xde - EDIT_ID_SHIFT }, { 0x005335cf, 0xde, 0xde - EDIT_ID_SHIFT },
+                { 0x0053379c, 0xde, 0xde - EDIT_ID_SHIFT }, { 0x00533915, 0xde, 0xde - EDIT_ID_SHIFT },
+                { 0x00533a22, 0xde, 0xde - EDIT_ID_SHIFT }, { 0x00533bb3, 0xde, 0xde - EDIT_ID_SHIFT },
+                { 0x00533c1b, 0xde, 0xde - EDIT_ID_SHIFT }, { 0x00533c6b, 0xde, 0xde - EDIT_ID_SHIFT },
+                { 0x00533cbb, 0xde, 0xde - EDIT_ID_SHIFT }, { 0x00533d0c, 0xde, 0xde - EDIT_ID_SHIFT },
+                { 0x00533d7b, 0xde, 0xde - EDIT_ID_SHIFT }, { 0x0053aea6, 0x22, 0x22 + EDIT_ID_SHIFT },
+                { 0x0053b00c, 0x22, 0x22 + EDIT_ID_SHIFT }, { 0x004474e9, 0xe6, 0xe6 - EDIT_ID_SHIFT },
+                { 0x005df5b8, 0x1a, 0x1a + EDIT_ID_SHIFT }, { 0x005df72d, 0x1a, 0x1a + EDIT_ID_SHIFT },
+                { 0x005dfc4e, 0x1a, 0x1a + EDIT_ID_SHIFT }, { 0x005e05e5, 0x1a, 0x1a + EDIT_ID_SHIFT },
+                { 0x006083ec, 0x1a, 0x1a + EDIT_ID_SHIFT }, { 0x005bbddf, 0x26, NUM_CHARACTER_IDS },
+                { 0x005b995e, 0x26, NUM_CHARACTER_IDS }, { 0x005e0f27, 0x61, 0x61 + EDIT_ID_SHIFT },
+                { 0x0050be1b, 0x1a, 0x1a + EDIT_ID_SHIFT },
+            };
+            for (size_t i = 0; i < sizeof(edit_id_imm8) / sizeof(edit_id_imm8[0]); i++) {
+                uint32_t at = edit_id_imm8[i].insn + 2;
+                if (*(const uint8_t *)at == edit_id_imm8[i].old_imm) patch_bytes(at, &edit_id_imm8[i].new_imm, 1);
+                else log_msg("[VT4-Mod] WARNING: created-player id patch mismatch at 0x%08x", (unsigned)at);
+            }
             // Prevent GetFinalSelectedCharId (0x005dff30) from hijacking char_id 26 (Alcaraz) into edit_slot + 26 = 25
             const uint8_t jmp_op = 0xEB;
             patch_bytes(0x005dff33, &jmp_op, 1);
